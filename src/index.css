@@ -1,0 +1,70 @@
+@import '@fontsource/bodoni-moda/latin-400.css';
+@import '@fontsource/bodoni-moda/latin-400-italic.css';
+@import '@fontsource-variable/dm-sans';
+@import 'tailwindcss';
+
+@theme {
+  --font-serif: 'Bodoni Moda', Georgia, 'Times New Roman', serif;
+  --font-sans:
+    'DM Sans Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-espresso-deep: #140e0a;
+  --color-espresso: #1c1510;
+  --color-espresso-soft: #261d16;
+  --color-espresso-border: #3a2c21;
+
+  --color-ivory: #f4ebe1;
+  --color-ivory-soft: #faf5ee;
+  --color-sandalwood: #e7d8c7;
+  --color-sandalwood-muted: #bfa88f;
+
+  --color-gold: #c9a45c;
+  --color-gold-light: #dfc285;
+  --color-gold-dark: #9b7835;
+
+  --color-emerald-velvet: #0d2c20;
+  --color-sindoor: #561c1b;
+  --color-sage-avail: #8fb27a;
+  --color-amber-wait: #d49b54;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #fbf9f5;
+    color: #241c1a;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-serif);
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #140e0a;
+}
+::-webkit-scrollbar-thumb {
+  background: #4b392b;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c9a45c;
+}
+
+/* No-scrollbar helper for horizontal category strip */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
