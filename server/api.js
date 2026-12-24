@@ -3,14 +3,13 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { ensure, openStore } from './store.js';
+import {
+  detectImageExt,
+  imageTypes,
+  isValidAdminKey,
+  escapeHtml,
+} from './logic.js';
 import { productPath, available } from '../src/data/catalog.js';
-const escape = (s) =>
-  s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-const types = { jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png' };
 export function installShop(server, preview = false) {
   const folder =
     process.env.CLOSET_DATA || join(homedir(), '.aabharana-closet');
@@ -44,13 +43,13 @@ export function installShop(server, preview = false) {
         );
         const file = join(folder, path.slice(7));
         ensure(existsSync(file), 'Missing photo', 404);
-        return send(readFileSync(file), types[path.split('.').pop()]);
+        return send(readFileSync(file), imageTypes[path.split('.').pop()]);
       }
       if (path.startsWith('/api/')) {
         const admin = path.startsWith('/api/admin');
         if (admin)
           ensure(
-            key && req.headers.authorization === 'Bearer ' + key,
+            isValidAdminKey(req.headers.authorization, key),
             'Invalid admin key.',
             401,
           );
@@ -59,15 +58,7 @@ export function installShop(server, preview = false) {
         ensure(req.method === 'POST', 'Method not allowed.', 405);
         if (path === '/api/admin/photo') {
           const data = await read(req, 6 * 1024 * 1024);
-          const ext =
-            data.subarray(0, 3).toString('hex') === 'ffd8ff'
-              ? 'jpg'
-              : data.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
-                ? 'png'
-                : data.toString('ascii', 0, 4) === 'RIFF' &&
-                    data.toString('ascii', 8, 12) === 'WEBP'
-                  ? 'webp'
-                  : null;
+          const ext = detectImageExt(data);
           ensure(ext, 'Upload a JPEG, PNG or WebP image.');
           const name = randomUUID() + '.' + ext;
           writeFileSync(join(folder, name), data);
@@ -100,7 +91,7 @@ export function installShop(server, preview = false) {
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
             ['/', ...products.map(productPath)]
               .map(
-                (page) => '<url><loc>' + escape(base + page) + '</loc></url>',
+                (page) => '<url><loc>' + escapeHtml(base + page) + '</loc></url>',
               )
               .join('') +
             '</urlset>',
@@ -137,20 +128,20 @@ export function installShop(server, preview = false) {
       html = html
         .replace(
           /<title>.*?<\/title>/,
-          () => '<title>' + escape(title) + '</title>',
+          () => '<title>' + escapeHtml(title) + '</title>',
         )
         .replace(
           /<meta name="description"[^>]*>/,
           () =>
             '<meta name="description" content="' +
-            escape(piece.story.slice(0, 160)) +
+            escapeHtml(piece.story.slice(0, 160)) +
             '">',
         )
         .replace(
           '</head>',
           () =>
             '<link rel="canonical" href="' +
-            escape(base + path) +
+            escapeHtml(base + path) +
             '">' +
             (settings.demo
               ? '<meta name="robots" content="noindex">'

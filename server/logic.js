@@ -1,0 +1,314 @@
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import {
+  today,
+  quote,
+  RENTAL_TIERS,
+  CATEGORIES,
+  getRentalWindow,
+} from '../src/data/catalog.js';
+
+export const defaults = {
+  whatsapp: '',
+  email: '',
+  demo: true,
+  about:
+    'Aabharana Closet brings Indian jewellery to celebrations in Denmark. Choose a single piece or a coordinated set to rent or keep.',
+  reviews: '',
+  rental:
+    'Select the first day you will wear your jewellery. Rentals run for the selected number of calendar days. We arrange handover with you before confirmation.',
+  refund:
+    'A refundable deposit applies to rentals only. We inspect returned jewellery and contact you about the refund and any missing or damaged pieces. Confirm the refund timeframe before payment.',
+  cancellation:
+    'Contact us with your order reference as soon as plans change. We will confirm cancellation and any applicable refund in writing.',
+  returns:
+    'Return rented pieces with their accessories on the date shown in your booking. For a purchase return, contact us with your order reference for return instructions.',
+  hero: '/images/campaign-wine.png',
+  heritage: '/images/hero-editorial.jpg',
+};
+
+export const imageTypes = {
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+  png: 'image/png',
+};
+
+export function rangeOf(line) {
+  return line.mode === 'buy'
+    ? { sale: true }
+    : {
+        start: line.date,
+        end: getRentalWindow(line.date, line.days).returnDate,
+      };
+}
+
+export function ensure(ok, message, status = 400) {
+  if (!ok) throw Object.assign(Error(message), { status });
+}
+
+export function text(value, max = 200, required = true) {
+  ensure(
+    typeof value === 'string' &&
+      value.length <= max &&
+      (!required || value.trim()),
+    'Check the required text fields.',
+  );
+  return value.trim();
+}
+
+export function money(n, min = 0) {
+  ensure(
+    Number.isFinite(n) &&
+      n >= min &&
+      n <= 10000000 &&
+      Math.round(n * 100) / 100 === n,
+    'Enter valid DKK prices with at most two decimals.',
+  );
+  return n;
+}
+
+export function photo(path) {
+  if (
+    typeof path === 'string' &&
+    /^\/(images|media)\/[\w-]+\.(png|webp|jpg|jpeg)$/.test(path)
+  ) {
+    return path;
+  }
+  if (
+    typeof path === 'string' &&
+    path.startsWith('https://') &&
+    path.length <= 500
+  ) {
+    try {
+      const url = new URL(path);
+      if (
+        url.protocol === 'https:' &&
+        url.hostname.endsWith('.public.blob.vercel-storage.com') &&
+        /\.(png|webp|jpg|jpeg)$/i.test(url.pathname)
+      ) {
+        return path;
+      }
+    } catch {
+      // fall through to validation error
+    }
+  }
+  ensure(false, 'Choose a product photo.');
+}
+
+export function detectImageExt(data) {
+  if (!data || data.length < 12) return null;
+  if (data.subarray(0, 3).toString('hex') === 'ffd8ff') return 'jpg';
+  if (data.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'png';
+  if (
+    data.toString('ascii', 0, 4) === 'RIFF' &&
+    data.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+export function isValidAdminKey(authHeader, expectedKey) {
+  if (
+    !expectedKey ||
+    typeof authHeader !== 'string' ||
+    !authHeader.startsWith('Bearer ')
+  ) {
+    return false;
+  }
+  const provided = Buffer.from(authHeader.slice(7));
+  const expected = Buffer.from(expectedKey);
+  if (provided.length !== expected.length) return false;
+  return timingSafeEqual(provided, expected);
+}
+
+export function escapeHtml(s) {
+  return String(s)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+export function buildSnapshot(settings, rawProducts, rawOrders, admin = false) {
+  const orders = rawOrders
+    .filter((order) => (order.demo ?? true) === settings.demo)
+    .slice();
+  const products = rawProducts.map((p) => ({
+    ...p,
+    photos: p.photos ?? [p.image, p.model && p.backImage].filter(Boolean),
+    bookedRanges: [],
+  }));
+  const byId = new Map(products.map((p) => [p.id, p]));
+  for (const order of orders) {
+    if (order.status === 'cancelled') continue;
+    for (const line of order.items) {
+      if (order.status === 'completed' && line.mode === 'rent') continue;
+      const range = rangeOf(line);
+      for (const id of line.ids) {
+        const target = byId.get(id);
+        if (target) target.bookedRanges.push(range);
+      }
+    }
+  }
+  return {
+    products: admin ? products : products.filter((p) => p.active),
+    settings,
+    ...(admin ? { orders } : {}),
+  };
+}
+
+export function validateAndBuildOrder(body, products, settings) {
+  const customer = text(body.customer, 100);
+  const contact = text(body.contact, 150);
+  ensure(
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) ||
+      /^\+?[0-9 ()-]{7,25}$/.test(contact),
+    'Enter a phone number or email.',
+  );
+  ensure(
+    Array.isArray(body.items) && body.items.length > 0 && body.items.length <= 30,
+    'Check the bag contents.',
+  );
+  ensure(
+    body.demo === settings.demo,
+    'Shop mode changed. Refresh and check your order.',
+    409,
+  );
+  const items = [];
+  const working = products.map((p) => ({
+    ...p,
+    bookedRanges: [...(p.bookedRanges || [])],
+  }));
+  const byId = new Map(working.map((p) => [p.id, p]));
+
+  for (const entry of body.items) {
+    const { id, set, mode, date, days } = entry;
+    ensure(
+      ['buy', 'rent'].includes(mode) &&
+        typeof set === 'boolean' &&
+        RENTAL_TIERS.some((t) => t.id === days),
+      'Unknown order option.',
+    );
+    if (mode === 'rent') {
+      ensure(
+        typeof date === 'string' &&
+          /^\d{4}-\d\d-\d\d$/.test(date) &&
+          date >= today() &&
+          date < '9999-01-01' &&
+          !isNaN(Date.parse(date)) &&
+          new Date(date).toISOString().startsWith(date),
+        'Choose a valid rental date.',
+      );
+    }
+    const line = quote(working, id, set, mode, date, days);
+    ensure(
+      line?.open,
+      'This selection is no longer available. Check your dates or overlapping items.',
+      409,
+    );
+    ensure(
+      entry.fee === line.fee &&
+        entry.deposit === line.deposit &&
+        JSON.stringify(entry.ids) === JSON.stringify(line.ids),
+      'The selection or price changed. Please remove it and add it again.',
+      409,
+    );
+    items.push(line);
+    // Check additional bag lines against this line before saving the order.
+    for (const key of line.ids) {
+      const target = byId.get(key);
+      if (target) target.bookedRanges.push(rangeOf(line));
+    }
+  }
+
+  const ref = randomUUID();
+  return {
+    id: ref,
+    demo: settings.demo,
+    customer,
+    contact,
+    items,
+    status: 'pending',
+    created: new Date().toISOString(),
+  };
+}
+
+export function validateProductPayload(b, products) {
+  const old = products.find((p) => p.id === b.id);
+  ensure(!b.id || old, 'Product missing.');
+  const id = old?.id || randomUUID();
+  const sku = text(b.sku, 40);
+  ensure(
+    !products.some(
+      (p) => p.id !== id && p.sku.toLowerCase() === sku.toLowerCase(),
+    ),
+    'SKU already exists.',
+  );
+  ensure(
+    CATEGORIES.some((c) => c.id === b.category && c.id !== 'all'),
+    'Select a category.',
+  );
+  ensure(
+    Array.isArray(b.members) &&
+      b.members.every((m) => m !== id && products.some((p) => p.id === m)),
+    'Check the set contents.',
+  );
+  ensure(Array.isArray(b.occasion), 'Check occasions.');
+  const rates = Object.fromEntries(
+    RENTAL_TIERS.map((t) => [t.id, money(b.rates?.[t.id], 0.01)]),
+  );
+  const images = b.photos ?? [b.image];
+  ensure(
+    Array.isArray(images) && images.length > 0,
+    'Add at least one product photo.',
+  );
+  const photos = [...new Set(images.map(photo))];
+  return {
+    id,
+    sku,
+    name: text(b.name),
+    story: text(b.story, 2000),
+    origin: text(b.origin, 120, false),
+    region: text(b.region),
+    category: b.category,
+    subcategory: text(b.subcategory),
+    craft: text(b.craft),
+    occasion: b.occasion.map((o) => text(o, 60)),
+    weightGrams: money(b.weightGrams),
+    image: photos[0],
+    photos,
+    model: !!old?.model && old.image === photos[0],
+    rates,
+    sale: money(b.sale, 0.01),
+    deposit: money(b.deposit),
+    members: [...new Set(b.members)],
+    active: !!b.active,
+    bestseller: !!b.bestseller,
+  };
+}
+
+export function validateSettingsPayload(b) {
+  const s = {};
+  for (const k of Object.keys(defaults)) {
+    s[k] =
+      k === 'demo'
+        ? !!b[k]
+        : ['hero', 'heritage'].includes(k)
+          ? photo(b[k])
+          : text(b[k], 5000, !['email', 'whatsapp', 'reviews'].includes(k));
+  }
+  s.whatsapp = s.whatsapp.replace(/[ +()-]/g, '');
+  ensure(
+    !s.whatsapp || /^[1-9]\d{6,14}$/.test(s.whatsapp),
+    'Use an international WhatsApp number with country code.',
+  );
+  ensure(
+    !s.email || /^[^\s@?]+@[^\s@?]+\.[^\s@?]+$/.test(s.email),
+    'Invalid contact email.',
+  );
+  ensure(
+    s.demo || s.whatsapp,
+    'Set a business WhatsApp number before leaving sample mode.',
+  );
+  return s;
+}

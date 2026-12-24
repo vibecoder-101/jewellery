@@ -16,4 +16,12 @@ Each SKU represents one physical piece. The selected date is the first day of we
 
 Use a recent Node.js with built-in node:sqlite (tested with Node 26), then run `npm ci` and `npm run dev -- --port 5180`. Run `npm run lint` and `npm test` with Chrome installed. Tests use an isolated temporary database and port 4192.
 
-The site needs its Node API and persistent storage. The static dist folder alone cannot run the shop. Vite development and preview servers are for local checks. For deployment, host the API and product routes in server/api.js alongside the build over HTTPS, set CLOSET_URL to the public origin, set a private CLOSET_ADMIN_KEY and back up CLOSET_DATA (database and uploaded photos). The default data directory is the same folder as the local sign-in key.
+The site supports two deployment modes:
+
+- **Vercel (recommended for serverless production):** `vercel.json` routes `/api/*`, `/product/*`, `/sitemap.xml`, and `/robots.txt` to the Node.js Function in `api/index.js`, backed by **Postgres** (`server/pg-store.js`) with transaction-scoped advisory locks and **Vercel Blob** for uploaded photos. Required Vercel Environment Variables:
+  - `DATABASE_URL` (auto-set when connecting Neon / Supabase / Prisma Postgres from the Vercel Marketplace; `DATABASE_URL_POOLED` is preferred automatically when present)
+  - `BLOB_READ_WRITE_TOKEN` (auto-set when connecting a public Vercel Blob store for `/admin` photo uploads)
+  - `CLOSET_ADMIN_KEY` (private random secret used to sign in at `/admin`)
+  - `CLOSET_URL` (optional public origin, e.g. `https://jewellery-nu-three.vercel.app`, for canonical URLs and sitemap)
+  Schema tables (`shop_settings`, `shop_products`, `shop_orders`) and initial sample catalogue auto-seed on the first request. Serverless photo uploads are capped at 4.2 MB (Vercel's 4.5 MB request body limit).
+- **Persistent Node host (self-hosted):** Host the API and product routes in `server/api.js` alongside the build over HTTPS, set `CLOSET_URL`, set a private `CLOSET_ADMIN_KEY`, and back up `CLOSET_DATA` (SQLite database and uploaded photos). The default data directory is the same folder as the local sign-in key.

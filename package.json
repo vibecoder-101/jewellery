@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,8 +17,11 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/bodoni-moda": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.95.0",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

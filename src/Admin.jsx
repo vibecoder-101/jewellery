@@ -74,8 +74,15 @@ export default function Admin() {
           headers: { Authorization: 'Bearer ' + key.trim() },
           body: file,
         });
-        const result = await response.json();
-        if (!response.ok) throw Error(file.name + ' - ' + result.error);
+        const text = await response.text();
+        let result = {};
+        try {
+          result = text ? JSON.parse(text) : {};
+        } catch {
+          result = { error: text || 'Upload failed.' };
+        }
+        if (!response.ok)
+          throw Error(file.name + ' - ' + (result.error || 'Upload failed.'));
         edit((d) => ({
           ...d,
           [field]: field === 'photos' ? [...d.photos, result.url] : result.url,
