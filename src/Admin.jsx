@@ -1,4 +1,27 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import {
+  LayoutDashboard,
+  Gem,
+  ShoppingBag,
+  Settings,
+  RefreshCw,
+  LogOut,
+  ExternalLink,
+  Plus,
+  Search,
+  Pencil,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  Menu,
+  X,
+  Eye,
+  EyeOff,
+  Sparkles,
+  Copy,
+  ShieldCheck,
+  TrendingUp,
+} from 'lucide-react';
 import {
   request,
   formatDKK,
@@ -7,6 +30,7 @@ import {
   getRentalWindow,
 } from './data/catalog';
 import HouseDialog from './components/HouseDialog';
+import './admin.css';
 
 const blank = {
   sku: '',
@@ -27,6 +51,7 @@ const blank = {
   active: true,
   bestseller: false,
 };
+
 const labels = {
   about: 'About us',
   email: 'Business email',
@@ -37,16 +62,51 @@ const labels = {
   cancellation: 'Cancellation policy',
   returns: 'Returns',
 };
+
+const TAB_META = {
+  Overview: {
+    title: 'House Overview',
+    sub: 'Live catalogue metrics, pending bookings, and launch readiness.',
+  },
+  Products: {
+    title: 'Products',
+    sub: 'Manage SKUs, galleries, pricing in DKK, and coordinated sets.',
+  },
+  'Bookings & sales': {
+    title: 'Bookings & sales',
+    sub: 'Review incoming reservations, confirm accepted orders, and track returns.',
+  },
+  'Shop details': {
+    title: 'Shop details',
+    sub: 'Campaign imagery, contact info, reviews, and storefront policies.',
+  },
+};
+
 export default function Admin() {
   const [key, setKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [store, load] = useState(null);
   const [tab, select] = useState('Products');
   const [draft, edit] = useState(null);
   const [message, notify] = useState('');
+  const [isError, setIsError] = useState(false);
   const [busy, wait] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Filters
+  const [query, setQuery] = useState('');
+  const [catFilter, setCatFilter] = useState('all');
+  const [prodStatus, setProdStatus] = useState('all');
+  const [orderFilter, setOrderFilter] = useState('all');
+
+  function setStatus(text, error = false) {
+    notify(text);
+    setIsError(error);
+  }
+
   async function run(action, body) {
     wait(true);
-    notify('');
+    setStatus('');
     try {
       const result = await request(
         action ? 'admin/' + action : 'admin',
@@ -55,18 +115,20 @@ export default function Admin() {
       );
       load(result);
       edit(null);
-      notify(action ? 'Saved' : '');
+      setStatus(action ? 'Saved changes successfully.' : '');
     } catch (e) {
-      notify(e.message);
+      setStatus(e.message || 'Request failed.', true);
     } finally {
       wait(false);
     }
   }
+
   async function upload(input, field) {
     const files = Array.from(input.files);
     input.value = '';
+    if (!files.length) return;
     wait(true);
-    notify('');
+    setStatus('');
     try {
       for (const file of files) {
         const response = await fetch('/api/admin/photo', {
@@ -88,12 +150,14 @@ export default function Admin() {
           [field]: field === 'photos' ? [...d.photos, result.url] : result.url,
         }));
       }
+      setStatus('Photo uploaded. Save changes to publish.', false);
     } catch (e) {
-      notify(e.message);
+      setStatus(e.message, true);
     } finally {
       wait(false);
     }
   }
+
   function field(k, label, type = 'text', required = true) {
     const Tag = type === 'textarea' ? 'textarea' : 'input';
     return (
@@ -118,11 +182,14 @@ export default function Admin() {
       </label>
     );
   }
+
   function photo(k, label) {
     return (
       <label>
         {label}
-        {draft[k] && <img src={draft[k]} alt="Preview" />}
+        {draft[k] && (
+          <img className="adm-form-preview" src={draft[k]} alt="Preview" />
+        )}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -132,249 +199,917 @@ export default function Admin() {
       </label>
     );
   }
+
   function toggle(k, label) {
     return (
-      <label>
+      <label className="adm-check-label">
         <input
           type="checkbox"
           checked={draft[k]}
           onChange={(e) => edit({ ...draft, [k]: e.target.checked })}
         />{' '}
-        {label}
+        <span>{label}</span>
       </label>
     );
   }
+
   function change(newTab) {
     select(newTab);
-    notify('');
+    setStatus('');
+    setSidebarOpen(false);
     edit(newTab === 'Shop details' ? store.settings : null);
   }
-  return (
-    <main className="owner page-block">
-      <a href="/" className="label">
-        Aabharana Closet · View shop ↗
-      </a>
-      <h2>Shop management</h2>
-      {!store ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run();
-          }}
-        >
-          <label>
-            Admin key
-            <input
-              required
-              autoComplete="current-password"
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
-          </label>
-          <button className="action" disabled={busy}>
-            Sign in
-          </button>
-        </form>
-      ) : (
-        <>
-          <div className="category-nav">
-            {['Products', 'Bookings & sales', 'Shop details'].map((t) => (
-              <button
-                key={t}
-                aria-pressed={tab === t}
-                onClick={() => change(t)}
-              >
-                {t}
-              </button>
-            ))}
-            <button disabled={busy} onClick={() => run()}>
-              Refresh
-            </button>
-            <button
-              disabled={busy}
-              onClick={() => {
-                load(null);
-                setKey('');
-                change('Products');
+
+  // Computed metrics
+  const stats = useMemo(() => {
+    if (!store) return null;
+    const activeProducts = store.products.filter((p) => p.active).length;
+    const hiddenProducts = store.products.length - activeProducts;
+    const bestsellers = store.products.filter((p) => p.bestseller).length;
+    const pendingOrders = store.orders.filter((o) => o.status === 'pending').length;
+    const confirmedOrders = store.orders.filter((o) => o.status === 'confirmed').length;
+    const completedOrders = store.orders.filter((o) => o.status === 'completed').length;
+    const revenue = store.orders
+      .filter((o) => o.status === 'confirmed' || o.status === 'completed')
+      .reduce(
+        (sum, o) => sum + o.items.reduce((s, line) => s + line.fee, 0),
+        0,
+      );
+    return {
+      totalProducts: store.products.length,
+      activeProducts,
+      hiddenProducts,
+      bestsellers,
+      pendingOrders,
+      confirmedOrders,
+      completedOrders,
+      revenue,
+    };
+  }, [store]);
+
+  const filteredProducts = useMemo(() => {
+    if (!store) return [];
+    const q = query.trim().toLowerCase();
+    return store.products.filter((p) => {
+      if (catFilter !== 'all' && p.category !== catFilter) return false;
+      if (prodStatus === 'visible' && !p.active) return false;
+      if (prodStatus === 'hidden' && p.active) return false;
+      if (prodStatus === 'bestseller' && !p.bestseller) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        (p.craft || '').toLowerCase().includes(q) ||
+        (p.subcategory || '').toLowerCase().includes(q)
+      );
+    });
+  }, [store, query, catFilter, prodStatus]);
+
+  const filteredOrders = useMemo(() => {
+    if (!store) return [];
+    if (orderFilter === 'all') return store.orders;
+    return store.orders.filter((o) => o.status === orderFilter);
+  }, [store, orderFilter]);
+
+  // Signed-out Luxury Split Login View
+  if (!store) {
+    return (
+      <div className="adm-login">
+        <aside className="adm-login-brand">
+          <div className="adm-brand-lockup">
+            <span className="adm-brand-kicker">House Console</span>
+            <span className="adm-brand-title">AABHARANA CLOSET</span>
+          </div>
+          <div className="adm-login-hero">
+            <h1>Quiet control over every heirloom.</h1>
+            <p>
+              Curate pieces, manage availability calendars, upload gallery
+              photography, and review rental or purchase requests from one calm
+              workspace.
+            </p>
+          </div>
+          <div className="adm-login-foot">
+            <ShieldCheck size={15} />
+            <span>Protected Admin Access</span>
+          </div>
+        </aside>
+
+        <main className="adm-login-panel">
+          <div className="adm-login-card">
+            <a href="/" className="label">
+              Aabharana Closet · View shop ↗
+            </a>
+            <h2>Shop management</h2>
+            <p>Enter your private admin key to open the dashboard.</p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                run();
               }}
+              style={{ display: 'grid', gap: 16 }}
             >
-              Sign out
+              <label className="adm-field">
+                Admin key
+                <div className="adm-input-wrap">
+                  <input
+                    required
+                    autoComplete="current-password"
+                    type={showKey ? 'text' : 'password'}
+                    placeholder="Enter admin key"
+                    value={key}
+                    onChange={(e) => setKey(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="adm-eye"
+                    aria-label={showKey ? 'Hide key' : 'Show key'}
+                    onClick={() => setShowKey((v) => !v)}
+                  >
+                    {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </label>
+
+              {message && (
+                <div role="status" className="adm-toast is-error">
+                  <span>{message}</span>
+                </div>
+              )}
+
+              <button className="adm-btn adm-btn-primary" disabled={busy} style={{ padding: '13px 18px' }}>
+                {busy ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const activeMeta = TAB_META[tab] || TAB_META.Products;
+  const orderCounts = {
+    all: store.orders.length,
+    pending: store.orders.filter((o) => o.status === 'pending').length,
+    confirmed: store.orders.filter((o) => o.status === 'confirmed').length,
+    completed: store.orders.filter((o) => o.status === 'completed').length,
+    cancelled: store.orders.filter((o) => o.status === 'cancelled').length,
+  };
+
+  return (
+    <div className="adm-shell">
+      {/* Mobile Sidebar Backdrop */}
+      <div
+        className={'adm-backdrop ' + (sidebarOpen ? 'is-open' : '')}
+        onClick={() => setSidebarOpen(false)}
+      />
+
+      {/* Persistent Left Sidebar */}
+      <aside className={'adm-sidebar ' + (sidebarOpen ? 'is-open' : '')}>
+        <div className="adm-side-top">
+          <div className="adm-side-brand">
+            <div className="adm-side-logo">
+              <strong>AABHARANA</strong>
+              <span>Shop Management</span>
+            </div>
+            <button
+              className="adm-side-close"
+              aria-label="Close sidebar"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <X size={18} />
             </button>
           </div>
-          {tab === 'Products' ? (
-            <>
-              <button
-                className="action"
-                onClick={() => change('Products') || edit(blank)}
-              >
-                Add product
-              </button>
-              {store.products.map((p) => (
-                <button
-                  key={p.id}
-                  className="suggest"
-                  onClick={() => {
-                    edit(p);
-                    notify('');
-                  }}
-                >
-                  <img src={p.image} alt="" />
-                  <span>
-                    {p.name} {!p.active && ' · Hidden'}
-                    <small>
-                      {p.sku} · Day {formatDKK(p.rates[1])} · Buy{' '}
-                      {formatDKK(p.sale)}
-                    </small>
-                  </span>
-                  Edit
-                </button>
-              ))}
-            </>
-          ) : tab === 'Bookings & sales' ? (
-            <>
-              <p>
-                {store.settings.demo
-                  ? 'Showing test orders only.'
-                  : 'Showing live orders only.'}{' '}
-                Pending orders hold stock. Confirm when accepted. Complete
-                rentals only after return. Completed sales stay sold.
-              </p>
-              {!store.orders.length && <p>No orders yet.</p>}
-              {store.orders.map((o) => (
-                <article key={o.id}>
-                  <div className="label">
-                    {o.status} · {o.created.slice(0, 10)}
-                  </div>
-                  <h3>{o.customer}</h3>
-                  <p>
-                    {o.contact} · {o.id}
-                  </p>
-                  {o.items.map((line, i) => (
-                    <p key={i}>
-                      {line.names.join(' + ')} ·{' '}
-                      {line.mode === 'buy'
-                        ? 'Sale'
-                        : line.date +
-                          ' to return ' +
-                          getRentalWindow(line.date, line.days).returnDate}{' '}
-                      · {formatDKK(line.fee)}{' '}
-                      {line.deposit > 0 &&
-                        ' + deposit ' + formatDKK(line.deposit)}
-                    </p>
-                  ))}
-                  <strong>
-                    Total{' '}
-                    {formatDKK(o.items.reduce((sum, l) => sum + l.total, 0))}
-                  </strong>
-                  {['pending', 'confirmed'].includes(o.status) && (
-                    <div className="modes">
-                      {[
-                        ['confirmed', 'Confirm'],
-                        ['completed', 'Complete'],
-                        ['cancelled', 'Cancel order'],
-                      ]
-                        .filter(([s]) => s !== o.status)
-                        .map(([status, label]) => (
-                          <button
-                            key={status}
-                            disabled={busy}
-                            onClick={() => {
-                              if (confirm(label + ' for ' + o.customer + '?'))
-                                run('status', { id: o.id, status });
-                            }}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                </article>
-              ))}
-            </>
-          ) : (
-            <button className="action" onClick={() => change(tab)}>
-              Edit shop details
-            </button>
-          )}
-          {draft && (
-            <HouseDialog
-              name="editor"
-              variant="editor"
-              onClose={() => {
-                if (!busy) edit(null);
-              }}
+
+          <div
+            className={
+              'adm-mode-pill ' + (store.settings.demo ? 'is-demo' : 'is-live')
+            }
+          >
+            <span className="adm-mode-dot" />
+            <span>{store.settings.demo ? 'Sample mode' : 'Live shop'}</span>
+          </div>
+
+          <nav className="adm-nav-group" aria-label="Dashboard overview">
+            <p className="adm-nav-label">Overview</p>
+            <button
+              type="button"
+              className="adm-nav-item"
+              aria-pressed={tab === 'Overview'}
+              onClick={() => change('Overview')}
             >
-              <h2>
-                {tab === 'Products'
-                  ? draft.id
-                    ? 'Edit product'
-                    : 'New product'
-                  : 'Shop details'}
-              </h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  run(tab === 'Products' ? 'product' : 'settings', draft);
+              <span className="adm-nav-item-main">
+                <LayoutDashboard size={17} />
+                <span>Overview</span>
+              </span>
+            </button>
+          </nav>
+
+          <nav className="adm-nav-group" aria-label="Workspace">
+            <p className="adm-nav-label">Workspace</p>
+            <button
+              type="button"
+              className="adm-nav-item"
+              aria-pressed={tab === 'Products'}
+              onClick={() => change('Products')}
+            >
+              <span className="adm-nav-item-main">
+                <Gem size={17} />
+                <span>Products</span>
+              </span>
+              <span className="adm-nav-badge">{stats.totalProducts}</span>
+            </button>
+
+            <button
+              type="button"
+              className="adm-nav-item"
+              aria-pressed={tab === 'Bookings & sales'}
+              onClick={() => change('Bookings & sales')}
+            >
+              <span className="adm-nav-item-main">
+                <ShoppingBag size={17} />
+                <span>Bookings & sales</span>
+              </span>
+              {stats.pendingOrders > 0 ? (
+                <span className="adm-nav-badge is-alert">
+                  {stats.pendingOrders}
+                </span>
+              ) : (
+                <span className="adm-nav-badge">{store.orders.length}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="adm-nav-item"
+              aria-pressed={tab === 'Shop details'}
+              onClick={() => change('Shop details')}
+            >
+              <span className="adm-nav-item-main">
+                <Settings size={17} />
+                <span>Shop details</span>
+              </span>
+            </button>
+          </nav>
+        </div>
+
+        <div className="adm-side-foot">
+          <p className="adm-nav-label">Account</p>
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            className="adm-nav-item"
+          >
+            <span className="adm-nav-item-main">
+              <ExternalLink size={16} />
+              <span>View shop</span>
+            </span>
+          </a>
+          <button
+            type="button"
+            className="adm-nav-item"
+            disabled={busy}
+            onClick={() => {
+              setSidebarOpen(false);
+              run();
+            }}
+          >
+            <span className="adm-nav-item-main">
+              <RefreshCw size={16} />
+              <span>Refresh</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="adm-nav-item"
+            disabled={busy}
+            onClick={() => {
+              load(null);
+              setKey('');
+              select('Products');
+              setStatus('');
+            }}
+          >
+            <span className="adm-nav-item-main">
+              <LogOut size={16} />
+              <span>Sign out</span>
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="adm-main">
+        <header className="adm-topbar">
+          <div className="adm-topbar-left">
+            <button
+              type="button"
+              className="adm-burger"
+              aria-label="Open menu"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <Menu size={18} />
+            </button>
+            <div>
+              <h1>{activeMeta.title}</h1>
+              <p>{activeMeta.sub}</p>
+            </div>
+          </div>
+
+          <div className="adm-topbar-actions">
+            <button
+              type="button"
+              className="adm-btn"
+              disabled={busy}
+              onClick={() => run()}
+            >
+              <RefreshCw size={14} />
+              <span className="adm-btn-text">Refresh</span>
+            </button>
+            {tab === 'Shop details' ? (
+              <button
+                type="button"
+                className="adm-btn adm-btn-primary"
+                onClick={() => edit(store.settings)}
+              >
+                <Pencil size={13} />
+                <span>Edit shop details</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="adm-btn adm-btn-primary"
+                onClick={() => {
+                  select('Products');
+                  setStatus('');
+                  edit(blank);
                 }}
               >
-                {tab === 'Products' ? (
-                  <>
-                    {field('name', 'Product name')}
-                    {field('sku', 'SKU')}
-                    <label>
-                      Product photos
-                      <small>
-                        Choose one or more JPEG, PNG or WebP files, up to 6 MB
-                        each. Add close-ups and photos of the piece being worn.
-                      </small>
-                      <input
-                        type="file"
-                        multiple
-                        disabled={busy}
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={(e) => upload(e.target, 'photos')}
-                      />
-                    </label>
-                    <div className="photo-list">
-                      {draft.photos.map((src, i) => (
-                        <div key={src}>
-                          <img src={src} alt={'Photo ' + (i + 1)} />
-                          {i === 0 ? (
-                            <strong>Cover</strong>
-                          ) : (
+                <Plus size={14} />
+                <span>Add product</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="adm-content">
+          {/* Inline status banner */}
+          {!draft && message && (
+            <div
+              role="status"
+              className={'adm-toast ' + (isError ? 'is-error' : 'is-ok')}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {isError ? (
+                  <AlertCircle size={16} />
+                ) : (
+                  <CheckCircle2 size={16} />
+                )}
+                {message}
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss message"
+                onClick={() => setStatus('')}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
+
+          {/* KPI Strip (shown on Overview & Products for executive clarity) */}
+          {(tab === 'Overview' || tab === 'Products') && (
+            <section className="adm-kpis" aria-label="Store metrics">
+              <div className="adm-kpi">
+                <div className="adm-kpi-top">
+                  <span>Catalogue</span>
+                  <span className="adm-kpi-icon">
+                    <Gem size={15} />
+                  </span>
+                </div>
+                <strong>{stats.totalProducts}</strong>
+                <small>
+                  {stats.activeProducts} visible · {stats.hiddenProducts} hidden
+                </small>
+              </div>
+              <div className="adm-kpi">
+                <div className="adm-kpi-top">
+                  <span>Pending orders</span>
+                  <span className="adm-kpi-icon">
+                    <Clock size={15} />
+                  </span>
+                </div>
+                <strong>{stats.pendingOrders}</strong>
+                <small>
+                  {store.settings.demo ? 'Test queue' : 'Awaiting confirmation'}
+                </small>
+              </div>
+              <div className="adm-kpi">
+                <div className="adm-kpi-top">
+                  <span>Bestsellers</span>
+                  <span className="adm-kpi-icon">
+                    <Sparkles size={15} />
+                  </span>
+                </div>
+                <strong>{stats.bestsellers}</strong>
+                <small>Featured on storefront</small>
+              </div>
+              <div className="adm-kpi">
+                <div className="adm-kpi-top">
+                  <span>Confirmed value</span>
+                  <span className="adm-kpi-icon">
+                    <TrendingUp size={15} />
+                  </span>
+                </div>
+                <strong>{formatDKK(stats.revenue)}</strong>
+                <small>
+                  {stats.confirmedOrders} active · {stats.completedOrders} completed
+                </small>
+              </div>
+            </section>
+          )}
+
+          {/* TAB: OVERVIEW */}
+          {tab === 'Overview' && (
+            <div className="adm-overview-grid">
+              <section className="adm-card">
+                <div className="adm-card-head">
+                  <h2>Recent bookings & sales</h2>
+                  <button
+                    type="button"
+                    className="adm-btn"
+                    onClick={() => change('Bookings & sales')}
+                  >
+                    View all
+                  </button>
+                </div>
+                {store.orders.length === 0 ? (
+                  <div className="adm-empty">
+                    <ShoppingBag size={26} />
+                    <h3>No orders yet</h3>
+                    <p>
+                      {store.settings.demo
+                        ? 'Test orders placed in the shop will appear here.'
+                        : 'Incoming customer bookings and purchases will appear here.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="adm-orders">
+                    {store.orders.slice(0, 4).map((o) => (
+                      <article key={o.id} className="adm-order">
+                        <div className="adm-order-head">
+                          <div>
+                            <span className={'adm-badge is-' + o.status}>
+                              {o.status}
+                            </span>
+                            <h3>{o.customer}</h3>
+                            <p className="adm-order-sub">
+                              <span>{o.contact}</span>
+                              <span>{o.created.slice(0, 10)}</span>
+                            </p>
+                          </div>
+                          <strong>
+                            {formatDKK(
+                              o.items.reduce((sum, l) => sum + l.total, 0),
+                            )}
+                          </strong>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="adm-card">
+                <div className="adm-card-head">
+                  <h2>Launch readiness</h2>
+                </div>
+                <div className="adm-checklist">
+                  <div className="adm-check-row">
+                    {store.settings.demo ? (
+                      <AlertCircle size={17} color="#9e6d1c" />
+                    ) : (
+                      <CheckCircle2 size={17} color="#1f5425" />
+                    )}
+                    <div>
+                      <strong>
+                        {store.settings.demo
+                          ? 'Sample mode is active'
+                          : 'Live mode is active'}
+                      </strong>
+                      <span>
+                        {store.settings.demo
+                          ? 'Orders are test-only and product pages have noindex.'
+                          : 'Real customer bookings and SEO indexing are enabled.'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="adm-check-row">
+                    {store.settings.whatsapp ? (
+                      <CheckCircle2 size={17} color="#1f5425" />
+                    ) : (
+                      <AlertCircle size={17} color="#9e6d1c" />
+                    )}
+                    <div>
+                      <strong>WhatsApp business number</strong>
+                      <span>
+                        {store.settings.whatsapp
+                          ? '+' + store.settings.whatsapp
+                          : 'Add your country code and number in Shop details.'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="adm-check-row">
+                    {store.settings.email ? (
+                      <CheckCircle2 size={17} color="#1f5425" />
+                    ) : (
+                      <AlertCircle size={17} color="#9e6d1c" />
+                    )}
+                    <div>
+                      <strong>Contact email</strong>
+                      <span>
+                        {store.settings.email || 'Optional · add in Shop details.'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="adm-quick-actions">
+                  <button
+                    type="button"
+                    className="adm-btn adm-btn-primary"
+                    onClick={() => {
+                      select('Products');
+                      edit(blank);
+                    }}
+                  >
+                    <Plus size={14} /> Add product
+                  </button>
+                  <button
+                    type="button"
+                    className="adm-btn"
+                    onClick={() => change('Shop details')}
+                  >
+                    <Settings size={14} /> Edit details
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* TAB: PRODUCTS */}
+          {tab === 'Products' && (
+            <section className="adm-card adm-products">
+              <div className="adm-toolbar">
+                <div className="adm-search">
+                  <Search size={15} />
+                  <input
+                    type="search"
+                    placeholder="Search by name, SKU, or craft…"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </div>
+                <div className="adm-filters">
+                  <select
+                    className="adm-select"
+                    aria-label="Filter by category"
+                    value={catFilter}
+                    onChange={(e) => setCatFilter(e.target.value)}
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.id === 'all' ? 'All categories' : c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="adm-pills" role="group" aria-label="Product status filter">
+                    {[
+                      ['all', 'All'],
+                      ['visible', 'Visible'],
+                      ['hidden', 'Hidden'],
+                      ['bestseller', 'Bestsellers'],
+                    ].map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className="adm-pill"
+                        aria-pressed={prodStatus === val}
+                        onClick={() => setProdStatus(val)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {filteredProducts.length === 0 ? (
+                <div className="adm-empty">
+                  <Gem size={26} />
+                  <h3>No products match these filters</h3>
+                  <p>Clear your search or add a new heirloom listing.</p>
+                </div>
+              ) : (
+                <div>
+                  {filteredProducts.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="suggest"
+                      onClick={() => {
+                        edit(p);
+                        setStatus('');
+                      }}
+                    >
+                      <img src={p.image} alt="" />
+                      <span className="adm-prod-main">
+                        <span className="adm-prod-name">
+                          {p.name} {!p.active && ' · Hidden'}
+                        </span>
+                        <small className="adm-prod-meta">
+                          <span className="adm-sku">{p.sku}</span>
+                          <span>
+                            {CATEGORIES.find((c) => c.id === p.category)?.label ||
+                              p.category}
+                          </span>
+                          <span>· {p.region}</span>
+                        </small>
+                      </span>
+                      <span className="adm-prod-badges">
+                        <span
+                          className={
+                            'adm-badge ' +
+                            (p.active ? 'is-visible' : 'is-hidden')
+                          }
+                        >
+                          {p.active ? 'Visible' : 'Hidden'}
+                        </span>
+                        {p.bestseller && (
+                          <span className="adm-badge is-gold">Bestseller</span>
+                        )}
+                        {p.members?.length > 0 && (
+                          <span className="adm-badge is-set">
+                            Set (+{p.members.length})
+                          </span>
+                        )}
+                      </span>
+                      <span className="adm-prod-price">
+                        <span>
+                          Day <strong>{formatDKK(p.rates[1])}</strong>
+                        </span>
+                        <span>
+                          Buy <strong>{formatDKK(p.sale)}</strong>
+                        </span>
+                      </span>
+                      <span className="adm-edit-chip">
+                        <Pencil size={13} />
+                        <span>Edit</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB: BOOKINGS & SALES */}
+          {tab === 'Bookings & sales' && (
+            <section className="adm-card">
+              <div className="adm-toolbar">
+                <p style={{ fontSize: 13, color: '#6b5e58' }}>
+                  {store.settings.demo
+                    ? 'Showing test orders only.'
+                    : 'Showing live orders only.'}{' '}
+                  Pending orders hold stock. Complete rentals after return.
+                </p>
+                <div className="adm-pills" role="group" aria-label="Order status filter">
+                  {['all', 'pending', 'confirmed', 'completed', 'cancelled'].map(
+                    (s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className="adm-pill"
+                        aria-pressed={orderFilter === s}
+                        onClick={() => setOrderFilter(s)}
+                      >
+                        {s[0].toUpperCase() + s.slice(1)} ({orderCounts[s]})
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              {filteredOrders.length === 0 ? (
+                <div className="adm-empty">
+                  <ShoppingBag size={26} />
+                  <h3>No orders yet</h3>
+                  <p>
+                    Orders matching the selected status will appear here
+                    automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="adm-orders">
+                  {filteredOrders.map((o) => (
+                    <article key={o.id} className="adm-order">
+                      <div className="adm-order-head">
+                        <div>
+                          <span className={'adm-badge is-' + o.status}>
+                            {o.status}
+                          </span>
+                          <h3>{o.customer}</h3>
+                          <p className="adm-order-sub">
+                            <span>{o.contact}</span>
+                            <span>· {o.created.slice(0, 10)}</span>
                             <button
                               type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                edit({
-                                  ...draft,
-                                  photos: [
-                                    src,
-                                    ...draft.photos.filter((x) => x !== src),
-                                  ],
-                                })
-                              }
+                              className="adm-sku"
+                              title="Copy order reference"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(o.id);
+                                setStatus('Copied order reference.');
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
                             >
-                              Make cover
+                              {o.id.slice(0, 8)}… <Copy size={11} />
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={busy}
-                            aria-label={'Remove photo ' + (i + 1)}
-                            onClick={() =>
-                              edit({
-                                ...draft,
-                                photos: draft.photos.filter((x) => x !== src),
-                              })
-                            }
-                          >
-                            Remove
-                          </button>
+                          </p>
                         </div>
-                      ))}
+                      </div>
+
+                      <div className="adm-order-lines">
+                        {o.items.map((line, i) => (
+                          <div key={i} className="adm-order-line">
+                            <span>
+                              <strong>{line.names.join(' + ')}</strong>
+                              <span style={{ color: '#756861', marginLeft: 8 }}>
+                                {line.mode === 'buy'
+                                  ? 'Direct sale'
+                                  : line.date +
+                                    ' to return ' +
+                                    getRentalWindow(line.date, line.days)
+                                      .returnDate}
+                              </span>
+                            </span>
+                            <span>
+                              {formatDKK(line.fee)}
+                              {line.deposit > 0 &&
+                                ' + deposit ' + formatDKK(line.deposit)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="adm-order-foot">
+                        <div className="adm-order-total">
+                          Total
+                          <strong>
+                            {formatDKK(
+                              o.items.reduce((sum, l) => sum + l.total, 0),
+                            )}
+                          </strong>
+                        </div>
+                        {['pending', 'confirmed'].includes(o.status) && (
+                          <div className="adm-order-actions">
+                            {[
+                              ['confirmed', 'Confirm'],
+                              ['completed', 'Complete'],
+                              ['cancelled', 'Cancel order'],
+                            ]
+                              .filter(([s]) => s !== o.status)
+                              .map(([status, label]) => (
+                                <button
+                                  key={status}
+                                  type="button"
+                                  disabled={busy}
+                                  className={
+                                    'adm-btn ' +
+                                    (status === 'cancelled'
+                                      ? 'adm-btn-danger'
+                                      : status === 'confirmed'
+                                        ? 'adm-btn-primary'
+                                        : '')
+                                  }
+                                  onClick={() => {
+                                    if (
+                                      confirm(label + ' for ' + o.customer + '?')
+                                    )
+                                      run('status', { id: o.id, status });
+                                  }}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB: SHOP DETAILS */}
+          {tab === 'Shop details' && (
+            <section className="adm-card">
+              <div className="adm-card-head">
+                <h2>Current storefront configuration</h2>
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-primary"
+                  onClick={() => edit(store.settings)}
+                >
+                  <Pencil size={13} /> Edit shop details
+                </button>
+              </div>
+              <div className="adm-settings-grid">
+                <div className="adm-setting-box">
+                  <small>Shop mode</small>
+                  <p>
+                    {store.settings.demo
+                      ? 'Sample pricing & draft terms (test orders only)'
+                      : 'Live storefront accepting real bookings'}
+                  </p>
+                </div>
+                <div className="adm-setting-box">
+                  <small>Contact</small>
+                  <p>
+                    WhatsApp:{' '}
+                    {store.settings.whatsapp
+                      ? '+' + store.settings.whatsapp
+                      : 'Not set'}
+                    {'\n'}
+                    Email: {store.settings.email || 'Not set'}
+                  </p>
+                </div>
+                <div className="adm-setting-box is-wide">
+                  <small>About us</small>
+                  <p>{store.settings.about}</p>
+                </div>
+                <div className="adm-setting-box">
+                  <small>Rental terms</small>
+                  <p>{store.settings.rental}</p>
+                </div>
+                <div className="adm-setting-box">
+                  <small>Deposit refund policy</small>
+                  <p>{store.settings.refund}</p>
+                </div>
+                <div className="adm-setting-box is-wide">
+                  <small>Campaign photography</small>
+                  <div className="adm-setting-imgs">
+                    <div>
+                      <small>Hero campaign</small>
+                      <img src={store.settings.hero} alt="Hero campaign" />
                     </div>
+                    <div>
+                      <small>About section</small>
+                      <img src={store.settings.heritage} alt="About section" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+
+      {/* Product & Shop Details Editor Modal */}
+      {draft && (
+        <HouseDialog
+          name="editor"
+          variant="editor"
+          onClose={() => {
+            if (!busy) edit(null);
+          }}
+        >
+          <h2 style={{ fontSize: 30, marginBottom: 18 }}>
+            {tab === 'Products'
+              ? draft.id
+                ? 'Edit product'
+                : 'New product'
+              : 'Shop details'}
+          </h2>
+          <form
+            className="adm-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(tab === 'Products' ? 'product' : 'settings', draft);
+            }}
+          >
+            {tab === 'Products' ? (
+              <>
+                <div className="adm-form-section">
+                  <h3>Basic details</h3>
+                  <div className="adm-form-grid">
+                    {field('name', 'Product name')}
+                    {field('sku', 'SKU')}
+                  </div>
+                  <div className="adm-form-grid is-3">
                     <label>
                       Category
                       <select
@@ -391,8 +1126,6 @@ export default function Admin() {
                       </select>
                     </label>
                     {field('subcategory', 'Subcategory')}
-                    {field('craft', 'Craft')}
-                    {field('origin', 'Origin', 'text', false)}
                     <label>
                       Region
                       <select
@@ -410,24 +1143,91 @@ export default function Admin() {
                         ))}
                       </select>
                     </label>
-                    {field('story', 'Description', 'textarea')}
+                  </div>
+                  <div className="adm-form-grid is-3">
+                    {field('craft', 'Craft')}
+                    {field('origin', 'Origin', 'text', false)}
                     {field('weightGrams', 'Weight in grams', 'number')}
-                    <label>
-                      Occasions · comma separated
-                      <input
-                        defaultValue={draft.occasion.join(', ')}
-                        onChange={(e) =>
-                          edit({
-                            ...draft,
-                            occasion: e.target.value
-                              .split(',')
-                              .map((s) => s.trim())
-                              .filter(Boolean),
-                          })
-                        }
-                      />
-                    </label>
-                    <h3>Pricing in DKK</h3>
+                  </div>
+                  {field('story', 'Description', 'textarea')}
+                  <label>
+                    Occasions · comma separated
+                    <input
+                      defaultValue={draft.occasion.join(', ')}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          occasion: e.target.value
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+
+                <div className="adm-form-section">
+                  <h3>Product photos</h3>
+                  <label>
+                    Upload gallery images
+                    <small>
+                      Choose one or more JPEG, PNG or WebP files, up to 4 MB
+                      each on Vercel. Add close-ups and photos of the piece
+                      being worn.
+                    </small>
+                    <input
+                      type="file"
+                      multiple
+                      disabled={busy}
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => upload(e.target, 'photos')}
+                    />
+                  </label>
+                  <div className="photo-list">
+                    {draft.photos.map((src, i) => (
+                      <div key={src}>
+                        <img src={src} alt={'Photo ' + (i + 1)} />
+                        {i === 0 ? (
+                          <strong>Cover</strong>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              edit({
+                                ...draft,
+                                photos: [
+                                  src,
+                                  ...draft.photos.filter((x) => x !== src),
+                                ],
+                              })
+                            }
+                          >
+                            Make cover
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={'Remove photo ' + (i + 1)}
+                          onClick={() =>
+                            edit({
+                              ...draft,
+                              photos: draft.photos.filter((x) => x !== src),
+                            })
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="adm-form-section">
+                  <h3>Pricing in DKK</h3>
+                  <div className="adm-form-grid">
                     {RENTAL_TIERS.map((t) => (
                       <label key={t.id}>
                         {t.label}
@@ -451,15 +1251,20 @@ export default function Admin() {
                     ))}
                     {field('sale', 'Selling price', 'number')}
                     {field('deposit', 'Refundable deposit', 'number')}
-                    <h3>Complete set</h3>
-                    <p>
-                      Select additional pieces. Prices and deposits add
-                      together. Each piece shares its availability with the set.
-                    </p>
+                  </div>
+                </div>
+
+                <div className="adm-form-section">
+                  <h3>Complete set</h3>
+                  <p style={{ fontSize: 12.5, color: '#756861' }}>
+                    Select additional pieces. Prices and deposits add together.
+                    Each piece shares its availability with the set.
+                  </p>
+                  <div className="adm-member-grid">
                     {store.products
                       .filter((p) => p.id !== draft.id)
                       .map((p) => (
-                        <label key={p.id}>
+                        <label key={p.id} className="adm-check-label">
                           <input
                             type="checkbox"
                             checked={draft.members.includes(p.id)}
@@ -471,51 +1276,91 @@ export default function Admin() {
                                   : draft.members.filter((id) => id !== p.id),
                               })
                             }
-                          />{' '}
-                          {p.name}
-                          {!p.active && ' (hidden)'}
+                          />
+                          <span>
+                            {p.name}
+                            {!p.active && ' (hidden)'}
+                          </span>
                         </label>
                       ))}
+                  </div>
+                </div>
+
+                <div className="adm-form-section">
+                  <h3>Visibility</h3>
+                  <div className="adm-form-grid">
                     {toggle('bestseller', 'Feature in Bestsellers')}
                     {toggle('active', 'Visible in shop')}
-                  </>
-                ) : (
-                  <>
-                    {toggle(
-                      'demo',
-                      'Sample pricing and draft terms · test orders only',
-                    )}
-                    {Object.entries(labels).map(([k, label]) =>
-                      field(
-                        k,
-                        label,
-                        k === 'email'
-                          ? 'email'
-                          : k === 'whatsapp'
-                            ? 'tel'
-                            : 'textarea',
-                        !['reviews', 'email', 'whatsapp'].includes(k),
-                      ),
-                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="adm-form-section">
+                  <h3>Store mode & contact</h3>
+                  {toggle(
+                    'demo',
+                    'Sample pricing and draft terms · test orders only',
+                  )}
+                  <div className="adm-form-grid">
+                    {field('whatsapp', labels.whatsapp, 'tel', false)}
+                    {field('email', labels.email, 'email', false)}
+                  </div>
+                </div>
+
+                <div className="adm-form-section">
+                  <h3>Brand story & reviews</h3>
+                  {field('about', labels.about, 'textarea', true)}
+                  {field('reviews', labels.reviews, 'textarea', false)}
+                </div>
+
+                <div className="adm-form-section">
+                  <h3>Policies</h3>
+                  {field('rental', labels.rental, 'textarea', true)}
+                  {field('refund', labels.refund, 'textarea', true)}
+                  {field('cancellation', labels.cancellation, 'textarea', true)}
+                  {field('returns', labels.returns, 'textarea', true)}
+                </div>
+
+                <div className="adm-form-section">
+                  <h3>Campaign imagery</h3>
+                  <div className="adm-form-grid">
                     {photo('hero', 'Campaign photograph')}
                     {photo('heritage', 'About photograph')}
-                  </>
-                )}
-                {message && <p role="status">{message}</p>}
-                <button
-                  disabled={
-                    busy || (tab === 'Products' && !draft.photos.length)
-                  }
-                  className="action"
-                >
-                  {busy ? 'Working…' : 'Save changes'}
-                </button>
-              </form>
-            </HouseDialog>
-          )}
-        </>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {message && (
+              <p
+                role="status"
+                className={'adm-toast ' + (isError ? 'is-error' : 'is-ok')}
+              >
+                {message}
+              </p>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="adm-btn"
+                disabled={busy}
+                onClick={() => edit(null)}
+              >
+                Cancel
+              </button>
+              <button
+                disabled={busy || (tab === 'Products' && !draft.photos.length)}
+                className="adm-btn adm-btn-primary"
+                style={{ padding: '12px 24px' }}
+              >
+                {busy ? 'Working…' : 'Save changes'}
+              </button>
+            </div>
+          </form>
+        </HouseDialog>
       )}
-      {!draft && <p role="status">{message}</p>}
-    </main>
+    </div>
   );
 }
