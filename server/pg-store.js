@@ -41,14 +41,30 @@ function getPool() {
   const isLocal =
     parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
   const sslMode = parsed.searchParams.get('sslmode');
+  const isSupabase =
+    parsed.hostname.endsWith('.supabase.com') ||
+    parsed.hostname.endsWith('.supabase.co');
+
+  let ssl;
+  if (isLocal || sslMode === 'disable') {
+    ssl = undefined;
+  } else if (process.env.DATABASE_CA_CERT) {
+    ssl = { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT };
+  } else if (sslMode === 'verify-full') {
+    ssl = { rejectUnauthorized: true };
+  } else if (isSupabase) {
+    // Supabase Supavisor pooler presents a Supabase-managed CA not in Node's default bundle
+    ssl = { rejectUnauthorized: false };
+  } else {
+    ssl = { rejectUnauthorized: true };
+  }
+
   const pool = new Pool({
     connectionString,
     max: 5,
     idleTimeoutMillis: 15000,
     connectionTimeoutMillis: 10000,
-    ...(isLocal || sslMode === 'disable'
-      ? {}
-      : { ssl: { rejectUnauthorized: true } }),
+    ...(ssl ? { ssl } : {}),
   });
   attachDatabasePool(pool);
   poolInstance = pool;
@@ -114,6 +130,11 @@ async function ensureSchemaAndSeed() {
         CREATE INDEX IF NOT EXISTS shop_orders_active_status_idx
           ON shop_orders (demo, status)
           WHERE status <> 'cancelled';
+
+        -- Block public PostgREST access on Supabase; server connects as table owner.
+        ALTER TABLE shop_settings ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE shop_products ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE shop_orders ENABLE ROW LEVEL SECURITY;
       `);
 
       const existing = await client.query(
@@ -144,18 +165,33 @@ async function ensureSchemaAndSeed() {
 }
 
 async function readAll(client) {
-  const [settingsRes, productsRes, ordersRes] = await Promise.all([
-    client.query('SELECT data FROM shop_settings WHERE id = $1', ['shop']),
-    client.query(
-      'SELECT data FROM shop_products ORDER BY position ASC, created_at ASC',
-    ),
-    client.query(
-      'SELECT data FROM shop_orders ORDER BY created_at DESC',
-    ),
-  ]);
+  // Run sequentially so a single transaction Client never queues concurrent queries (pg@9 safe)
+  const settingsRes = await client.query(
+    'SELECT data FROM shop_settings WHERE id = $1',
+    ['shop'],
+  );
+  const productsRes = await client.query(
+    'SELECT data FROM shop_products ORDER BY position ASC, created_at ASC',
+  );
+  const ordersRes = await client.query(
+    `SELECT id, demo, status, customer, contact, items, created_at
+     FROM shop_orders
+     ORDER BY created_at DESC`,
+  );
   const settings = settingsRes.rows[0]?.data || defaults;
   const products = productsRes.rows.map((r) => r.data);
-  const orders = ordersRes.rows.map((r) => r.data);
+  const orders = ordersRes.rows.map((r) => ({
+    id: r.id,
+    demo: r.demo,
+    status: r.status,
+    customer: r.customer,
+    contact: r.contact,
+    items: r.items,
+    created:
+      r.created_at instanceof Date
+        ? r.created_at.toISOString()
+        : String(r.created_at),
+  }));
   return { settings, products, orders };
 }
 
@@ -206,9 +242,9 @@ export async function pgManage(action, body) {
       order.status = body.status;
       await client.query(
         `UPDATE shop_orders
-         SET status = $2, data = $3::jsonb, updated_at = now()
+         SET status = $2, updated_at = now()
          WHERE id = $1`,
-        [order.id, order.status, JSON.stringify(order)],
+        [order.id, order.status],
       );
     } else if (action === 'product') {
       const product = validateProductPayload(body, current.products);
