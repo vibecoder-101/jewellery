@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Plus, Minus, Rotate3D, Camera, Box } from 'lucide-react';
 import PendantViewer from './PendantViewer';
 import CollectionView from './CollectionView';
@@ -15,6 +15,16 @@ export default function Interactive3DStage({ piece, heightClass }) {
     setTurn((v) => v + 1);
     setTarget({ side: side === 'front' ? 'back' : 'front' });
   }
+  if (!piece.model)
+    return (
+      <div className={heightClass}>
+        <img
+          src={piece.image}
+          alt={piece.name}
+          className="w-full h-full object-contain"
+        />
+      </div>
+    );
   return (
     <div className="study">
       <div className={'study-object ' + heightClass}>

@@ -1,190 +1,219 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MessageCircle } from 'lucide-react';
+import { useShop } from '../useShop';
 import HouseDialog, { RentalDates } from './HouseDialog';
-import Interactive3DStage from './Interactive3DStage';
+import ProductGallery from './ProductGallery';
 import {
-  JEWELLERY_CATALOG,
-  checkPieceAvailability,
-  calculateRentalFee,
-  formatINR,
+  quote,
+  formatDKK as money,
   formatShortDate,
+  getRentalWindow,
+  today,
+  whatsapp,
+  productPath,
 } from '../data/catalog';
 
 export default function RentalInspectorModal({
   piece,
-  eventDate,
-  setEventDate,
-  rentalTier,
-  setRentalTier,
+  initialMode,
+  onAddToBag,
   onClose,
   onSelectPiece,
-  onAddToBag,
+  ...dates
 }) {
-  const [selectedComponents, setSelectedComponents] = useState([]);
-  const [damageWaiver, setDamageWaiver] = useState(true);
-
+  const { products, settings } = useShop();
+  const [mode, choose] = useState(initialMode);
+  const [set, selectSet] = useState(false);
   if (!piece) return null;
-
-  const availability = checkPieceAvailability(piece, eventDate, rentalTier);
-  const pricing = calculateRentalFee(piece, rentalTier, selectedComponents);
-  const waiverFee = damageWaiver ? 450 : 0;
-
-  // Closest heirloom open for the same dates (from same region or curated pairings)
-  const alternativeMatches = JEWELLERY_CATALOG.filter(
-    (p) =>
-      p.id !== piece.id &&
-      checkPieceAvailability(p, eventDate, rentalTier).available,
-  )
-    .sort((a, b) =>
-      a.region === piece.region ? -1 : b.region === piece.region ? 1 : 0,
-    )
-    .slice(0, 2);
-
-  const toggleComponent = (id) => {
-    setSelectedComponents((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+  const { eventDate: date, rentalTier: days } = dates;
+  const price = (kind, full) =>
+    quote(products, piece.id, full, kind, date, days);
+  const sale = price('buy', set);
+  const rent = price('rent', set);
+  if (!sale)
+    return (
+      <HouseDialog name="selection changed" onClose={onClose}>
+        <button onClick={() => selectSet(false)}>
+          Set unavailable. View individual piece
+        </button>
+      </HouseDialog>
     );
-  };
-
-  const handleReserve = () => {
-    if (!eventDate || !availability.available) return;
-    onAddToBag({
-      piece,
-      eventDate,
-      rentalTier,
-      selectedComponentIds: selectedComponents,
-      fee: pricing.fee,
-      deposit: pricing.deposit,
-      waiverFee,
-      weight: pricing.weight,
-    });
-    onClose();
-  };
-
-  const win = availability.window;
+  const renting = mode === 'rent';
+  const line = renting ? rent : sale;
+  const win = getRentalWindow(date, days);
+  const valid = !renting || date >= today();
+  const message = [
+    'Hello Aabharana Closet,',
+    renting ? 'Rental booking enquiry' : 'Purchase enquiry',
+    ...line.ids.map(
+      (id, i) =>
+        line.names[i] + ' (' + products.find((p) => p.id === id).sku + ')',
+    ),
+    set ? 'Complete set' : 'Individual piece',
+    renting
+      ? 'Start ' + date + ' · ' + days + ' day(s) · Return ' + win?.returnDate
+      : '',
+    'Price ' + money(line.fee),
+    renting ? 'Refundable deposit ' + money(line.deposit) : '',
+    location.origin + productPath(piece),
+  ]
+    .filter(Boolean)
+    .join('\n');
   return (
-    <HouseDialog variant="detail-panel" name="inspector" onClose={onClose}>
+    <HouseDialog name="inspector" variant="detail-panel" onClose={onClose}>
       <div className="inspect-stage">
         <span>
           {piece.sku} · {piece.origin}
         </span>
-        <Interactive3DStage
-          key={piece.id}
-          piece={piece}
-          heightClass="model-height"
-        />
+        <ProductGallery key={piece.id} piece={piece} />
         <div className="sum-line">
-          <span>{pricing.weight} g total weight</span>
-          <span>Value {formatINR(piece.retailValue)}</span>
+          <span>
+            {piece.weightGrams} g · {piece.subcategory}
+          </span>
+          <span>{piece.region}</span>
         </div>
       </div>
       <div className="detail-copy">
         <p className="label">{piece.craft}</p>
         <h2>{piece.name}</h2>
         <p className="note">{piece.story}</p>
-        <RentalDates
-          {...{ eventDate, setEventDate, rentalTier, setRentalTier }}
-        />
-        {win &&
-          (availability.available ? (
-            <div className="timeline">
+        {settings.demo && (
+          <p className="demo-note">Sample DKK prices · Test orders only</p>
+        )}
+        <div
+          className="modes order-options"
+          role="group"
+          aria-label="Order type"
+        >
+          {['rent', 'buy'].map((k) => (
+            <button key={k} aria-pressed={k === mode} onClick={() => choose(k)}>
               <span>
-                Delivery<b>{formatShortDate(win.arriveDate)}</b>
+                {k === 'buy'
+                  ? 'Buy'
+                  : 'Rent for ' + days + (days === 1 ? ' day' : ' days')}
               </span>
-              <span>
-                Event<b>{formatShortDate(win.eventDate)}</b>
-              </span>
-              <span>
-                Pickup<b>{formatShortDate(win.returnDate)}</b>
-              </span>
-            </div>
-          ) : (
-            <div className="alternatives">
-              <p>
-                Reserved for these dates. Try another date or explore available
-                pieces.
-              </p>
-              {alternativeMatches.map((alt) => (
+              <strong>{money(k === 'buy' ? sale.fee : rent.fee)}</strong>
+            </button>
+          ))}
+        </div>
+        {price(mode, true) && (
+          <>
+            <div
+              className="piece-options"
+              role="group"
+              aria-label="Jewellery selection"
+            >
+              {[false, true].map((v) => (
                 <button
-                  className="suggest"
-                  key={alt.id}
-                  onClick={() => onSelectPiece(alt)}
+                  key={String(v)}
+                  aria-pressed={set === v}
+                  onClick={() => selectSet(v)}
                 >
-                  <img src={alt.image} alt="" />
-                  <span>
-                    {alt.name}
-                    <small>
-                      {formatINR(calculateRentalFee(alt, rentalTier).fee)} /{' '}
-                      {rentalTier} days
-                    </small>
-                  </span>
-                  <ArrowRight size={16} />
+                  {v ? 'Complete set' : 'Individual piece'}
                 </button>
               ))}
             </div>
-          ))}
-        <h3>Your selection</h3>
-        {piece.components.map((comp) => {
-          const checked = comp.required || selectedComponents.includes(comp.id);
-          return (
-            <label className="choice" key={comp.id}>
-              <input
-                type="checkbox"
-                disabled={comp.required}
-                checked={checked}
-                onChange={() => toggleComponent(comp.id)}
-              />
-              <span>
-                {comp.name}
-                <small>{comp.weight} g</small>
-              </span>
-              <span>
-                {comp.required ? 'Included' : '+' + formatINR(comp.rentDelta)}
-              </span>
-            </label>
-          );
-        })}
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={damageWaiver}
-            onChange={(e) => setDamageWaiver(e.target.checked)}
-          />
-          <span>Optional damage waiver</span>
-          <span>+{formatINR(450)}</span>
-        </label>
+            {set && (
+              <div className="set-items">
+                {line.ids.map((id, i) => (
+                  <div key={id}>
+                    <img src={products.find((p) => p.id === id).image} alt="" />
+                    {line.names[i]}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {renting && <RentalDates {...dates} />}
         <div className="sums">
-          <div className="sum-line">
-            Rental fee <span>{formatINR(pricing.fee)}</span>
-          </div>
-          {damageWaiver && (
-            <div className="sum-line">
-              Damage waiver <span>{formatINR(waiverFee)}</span>
-            </div>
+          {renting && (
+            <>
+              <div className="sum-line">
+                Rental fee <span>{money(rent.fee)}</span>
+              </div>
+              <div className="sum-line">
+                Refundable deposit <span>{money(rent.deposit)}</span>
+              </div>
+            </>
           )}
-          <div className="sum-line">
-            Refundable deposit <span>{formatINR(pricing.deposit)}</span>
-          </div>
-          <div className="sum-line">
-            Insured delivery & pickup <span>Included</span>
-          </div>
           <div className="sum-line total">
-            Total{' '}
-            <span>{formatINR(pricing.fee + pricing.deposit + waiverFee)}</span>
+            {renting ? 'Rent + deposit' : 'Buy outright'}{' '}
+            <span>{money(line.total)}</span>
           </div>
         </div>
+        {renting && valid && win && (
+          <div className="timeline">
+            <span>
+              First day<b>{formatShortDate(date)}</b>
+            </span>
+            <span>
+              Last day<b>{formatShortDate(win.wearEndDate)}</b>
+            </span>
+            <span>
+              Return<b>{formatShortDate(win.returnDate)}</b>
+            </span>
+          </div>
+        )}
+        {!line.open && (
+          <p role="status" className="note">
+            {renting
+              ? 'Unavailable for these dates. Try another date.'
+              : 'This selection is reserved or sold.'}
+          </p>
+        )}
         <button
           className="action"
-          disabled={!eventDate || !availability.available}
-          onClick={handleReserve}
+          disabled={!line.open || !valid}
+          onClick={() => {
+            onAddToBag({ ...line, piece });
+            onClose();
+          }}
         >
-          {!eventDate
-            ? 'Choose an event date'
-            : availability.available
-              ? 'Add to Rental Bag'
-              : 'Reserved on selected dates'}{' '}
+          {!valid
+            ? 'Choose a valid date'
+            : renting
+              ? 'Add rental to bag'
+              : 'Add purchase to bag'}{' '}
           <ArrowRight size={18} />
         </button>
+        {valid && (
+          <a
+            className="wa"
+            href={whatsapp(settings.whatsapp, message)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={18} />
+            WhatsApp {renting ? 'booking' : 'purchase enquiry'}
+          </a>
+        )}
+        {valid && !settings.whatsapp && (
+          <small>
+            Business number pending. Opens WhatsApp contact selection.
+          </small>
+        )}
+        {!line.open && (
+          <div className="alternatives">
+            {products
+              .filter(
+                (p) =>
+                  p.id !== piece.id &&
+                  quote(products, p.id, false, mode, date, days).open,
+              )
+              .slice(0, 2)
+              .map((p) => (
+                <button
+                  className="suggest"
+                  key={p.id}
+                  onClick={() => onSelectPiece(p, mode)}
+                >
+                  <img src={p.image} alt="" />
+                  {p.name} ↗
+                </button>
+              ))}
+          </div>
+        )}
       </div>
     </HouseDialog>
   );

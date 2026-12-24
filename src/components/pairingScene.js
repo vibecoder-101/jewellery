@@ -1,10 +1,10 @@
-﻿import { MathUtils } from 'three';
-import { makePiece } from './pieces';
+import { MathUtils } from 'three';
+
 import { suites } from './pairings';
 
 const { lerp, smoothstep } = MathUtils;
 
-export function pairingScene(scene, surface, progress) {
+export function pairingScene(scene, surface, progress, makePiece) {
   const groups = suites.map(({ main, pair }) => {
     const centre = makePiece(main),
       ears = makePiece(pair, true);

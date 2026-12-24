@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CalendarDays,
   ChevronDown,
@@ -85,7 +85,7 @@ export default function Navbar({
         </nav>
         <a href="#top" className="wordmark">
           <LotusCrest className="crest" />
-          Aabharan
+          Aabharana Closet
         </a>
         <nav>
           <button className="wide date" onClick={onOpenDateModal}>
@@ -108,7 +108,7 @@ export default function Navbar({
             {wishlistCount > 0 && <i />}
           </button>
           <button
-            aria-label={'Rental bag, ' + bagCount + ' pieces'}
+            aria-label={'Shopping bag, ' + bagCount + ' pieces'}
             onClick={onOpenBag}
           >
             <ShoppingBag />
@@ -126,9 +126,14 @@ export default function Navbar({
               ),
             )}
             <hr />
+            <a href="#new-arrivals">New arrivals</a>
+            <a href="#bestsellers">Bestsellers</a>
+            <a href="#reviews">Customer reviews</a>
+            <a href="#contact">Contact us</a>
+            <a href="#terms">Terms & conditions</a>
             <a href="#craft-flow">Explore in 3D</a>
             <a href="#edits">Collections</a>
-            <a href="#heritage">Our heritage</a>
+            <a href="#heritage">About us</a>
             <a href="#process">How it works</a>
             <button onClick={onOpenDateModal}>
               Event date · {formatShortDate(eventDate)}

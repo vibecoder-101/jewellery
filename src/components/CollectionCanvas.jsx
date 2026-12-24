@@ -1,35 +1,18 @@
-﻿import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as T from 'three';
 import { pairingScene } from './pairingScene';
 import { makePiece } from './pieces';
 
-// Long, bright reflection strips with dark gaps define the polished gold edges.
-function studio() {
-  const w = 512,
-    h = 256,
-    data = new Float32Array(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const u = x / w,
-        v = y / h;
-      const panel = (cx, cy, width, height) =>
-        Math.exp(-(((u - cx) / width) ** 8 + ((v - cy) / height) ** 8));
-      const light =
-        0.023 +
-        panel(0.18, 0.61, 0.048, 0.235) * 5 +
-        panel(0.79, 0.51, 0.019, 0.32) * 9 +
-        panel(0.5, 0.75, 0.22, 0.082) * 3 +
-        panel(0.34, 0.28, 0.095, 0.029) * 3 +
-        panel(0.96, 0.45, 0.048, 0.17) * 3;
-      data.set([light, light * 0.963, light * 0.91, 1], 4 * (y * w + x));
-    }
-  const tex = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType);
-  tex.mapping = T.EquirectangularReflectionMapping;
-  tex.needsUpdate = true;
-  return tex;
+import { studio } from './studio';
+import { makeTurn, turnRenderer } from './modelTurns';
+export default function CollectionCanvas(props) {
+  const [turns, useTurns] = useState(false);
+  return (
+    <Stage key={String(turns)} {...props} turns={turns} onFail={useTurns} />
+  );
 }
-
-export default function CollectionCanvas({
+function Stage({
+  turns,
   id,
 
   zoom = 1,
@@ -48,11 +31,13 @@ export default function CollectionCanvas({
     const surface = canvas.current;
     let renderer;
     try {
-      renderer = new T.WebGLRenderer({
-        canvas: surface,
-        alpha: true,
-        antialias: true,
-      });
+      renderer = turns
+        ? turnRenderer(surface)
+        : new T.WebGLRenderer({
+            canvas: surface,
+            alpha: true,
+            antialias: true,
+          });
     } catch {
       onFail(true);
       return;
@@ -63,7 +48,7 @@ export default function CollectionCanvas({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.78;
-    scene.environment = studio();
+    if (!turns) scene.environment = studio();
     const key = new T.DirectionalLight(0xfff1dd, 1.54);
     const edge = new T.DirectionalLight(0xffce87, 2.4);
     edge.position.set(-4, 2, -2);
@@ -71,16 +56,19 @@ export default function CollectionCanvas({
     studioRef.current = { renderer, scene, camera, key };
     return () => {
       studioRef.current = null;
-      scene.environment.dispose();
+      scene.environment?.dispose();
       renderer.dispose();
     };
-  }, [onFail]);
+  }, [onFail, turns]);
   useEffect(() => {
     if (!studioRef.current) return;
     const { renderer, scene, camera, key } = studioRef.current;
     const surface = canvas.current;
-    const gallery = progress ? pairingScene(scene, surface, progress) : null;
-    const main = gallery ? null : makePiece(id);
+    const create = turns ? makeTurn : makePiece;
+    const gallery = progress
+      ? pairingScene(scene, surface, progress, create)
+      : null;
+    const main = gallery ? null : create(id);
     if (main) scene.add(main.pivot);
     let width, height, scale;
     function resize() {
@@ -216,8 +204,13 @@ export default function CollectionCanvas({
       }
       gallery?.dispose();
     };
-  }, [id, progress, onFail]);
+  }, [id, progress, onFail, turns]);
   return (
-    <canvas ref={canvas} className="collection-canvas" aria-label={label} />
+    <canvas
+      data-renderer={turns ? 'turns' : 'webgl'}
+      ref={canvas}
+      className="collection-canvas"
+      aria-label={label}
+    />
   );
 }

@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   useInView,
   useMotionValueEvent,
@@ -8,7 +8,7 @@ import {
   useTransform,
 } from 'framer-motion';
 import { MoveHorizontal, ArrowUpRight } from 'lucide-react';
-import { JEWELLERY_CATALOG } from '../data/catalog';
+import { useShop } from '../useShop';
 import { lazy, Suspense } from 'react';
 import { LotusCrest } from './OrnamentMarks';
 import { suites } from './pairings';
@@ -47,7 +47,7 @@ export default function ScrollShowcase3D({ onOpenInspector }) {
   const section = useRef(null);
   const reduced = useReducedMotion();
   const [index, select] = useState(0);
-  const [failed, setFailed] = useState(false);
+
   const visible = useInView(section, { margin: '500px', once: true });
   const { scrollYProgress } = useScroll({
     target: section,
@@ -101,9 +101,14 @@ export default function ScrollShowcase3D({ onOpenInspector }) {
       smooth.jump(i);
     }
   }
+  const { products } = useShop();
+  const JEWELLERY_CATALOG = Array.from({ length: 10 }, (_, i) =>
+    products.find((p) => p.id === 'ab-' + String(i + 1).padStart(2, '0')),
+  );
   const suite = suites[index];
   const main = JEWELLERY_CATALOG[suite.main - 1],
     pair = JEWELLERY_CATALOG[suite.pair - 1];
+
   return (
     <section
       ref={section}
@@ -121,36 +126,20 @@ export default function ScrollShowcase3D({ onOpenInspector }) {
                 onClick={() => choose(i)}
               >
                 <span>{s.title}</span>
-                {failed ? (
-                  <img src={JEWELLERY_CATALOG[s.main - 1].image} alt="" />
-                ) : (
-                  <LotusCrest className="rail-mark" />
-                )}
+                <LotusCrest className="rail-mark" />
               </button>
             ))}
           </div>
-          {!failed && (
-            <>
-              <Niche side={-1} />
-              <Niche side={1} />
-            </>
-          )}
-          {failed ? (
-            <div className="photo-pair">
-              {[main, pair].map((item) => (
-                <img key={item.id} src={item.image} alt={item.name} />
-              ))}
-            </div>
-          ) : (
-            visible && (
-              <Suspense fallback={null}>
-                <Canvas
-                  progress={smooth}
-                  onFail={setFailed}
-                  label="Three jewellery pairings. Drag to turn the selected pieces."
-                />
-              </Suspense>
-            )
+          <Niche side={-1} />
+          <Niche side={1} />
+          {visible && (
+            <Suspense fallback={null}>
+              <Canvas
+                progress={smooth}
+
+                label="Three jewellery pairings. Drag to turn the selected pieces."
+              />
+            </Suspense>
           )}
         </div>
         <div className="suite-heading" key={suite.title}>
@@ -160,19 +149,20 @@ export default function ScrollShowcase3D({ onOpenInspector }) {
           </h2>
         </div>
         <div className="pair-links">
-          {[main, pair].map((item, i) => (
-            <button key={item.id} onClick={() => onOpenInspector(item)}>
-              {suite.labels[i]} <ArrowUpRight size={15} />
-            </button>
-          ))}
+          {!main?.model && !pair?.model && <span>Design inspiration</span>}
+          {[main, pair].map(
+            (item, i) =>
+              item &&
+              item.model && (
+                <button key={item.id} onClick={() => onOpenInspector(item)}>
+                  {suite.labels[i]} <ArrowUpRight size={15} />
+                </button>
+              ),
+          )}
         </div>
         <div className="suite-nav">
           <span>
-            {!failed && (
-              <>
-                <MoveHorizontal size={18} /> Drag to turn
-              </>
-            )}
+            <MoveHorizontal size={18} /> Drag to turn
           </span>
           <a href="#catalog">
             All jewellery <ArrowUpRight size={15} />

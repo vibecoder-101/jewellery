@@ -1,21 +1,16 @@
+import { useShop } from '../useShop';
 import React, { useState } from 'react';
 import HouseDialog, { RentalDates } from './HouseDialog';
 import { Search, ArrowRight } from 'lucide-react';
 import {
-  JEWELLERY_CATALOG,
+  today,
+  whatsapp,
   checkPieceAvailability,
-  formatINR,
-  formatShortDate,
+  formatDKK,
 } from '../data/catalog';
 
-const QUICK_DATES = [
-  { label: 'Late Dec Soirée', date: '2026-12-28' },
-  { label: 'Sankranti / Pongal', date: '2027-01-14' },
-  { label: 'Feb Muhurtham', date: '2027-02-07' },
-  { label: 'Spring Reception', date: '2027-02-20' },
-];
-
 export function EventDateModal({ isOpen, onClose, ...dates }) {
+  const { products: JEWELLERY_CATALOG } = useShop();
   if (!isOpen) return null;
   const count = JEWELLERY_CATALOG.filter(
     (p) =>
@@ -26,17 +21,7 @@ export function EventDateModal({ isOpen, onClose, ...dates }) {
       <p className="label">Rental availability</p>
       <h2>When is your celebration?</h2>
       <RentalDates {...dates} />
-      <div className="quick-dates">
-        {QUICK_DATES.map((q) => (
-          <button
-            key={q.date}
-            aria-pressed={dates.eventDate === q.date}
-            onClick={() => dates.setEventDate(q.date)}
-          >
-            {q.label} · {formatShortDate(q.date)}
-          </button>
-        ))}
-      </div>
+
       <p className="note" aria-live="polite">
         {dates.eventDate
           ? count + ' pieces available for these dates.'
@@ -44,7 +29,7 @@ export function EventDateModal({ isOpen, onClose, ...dates }) {
       </p>
       <button
         className="action"
-        disabled={!dates.eventDate}
+        disabled={!dates.eventDate || dates.eventDate < today()}
         onClick={() => {
           onClose();
           requestAnimationFrame(() =>
@@ -60,6 +45,7 @@ export function EventDateModal({ isOpen, onClose, ...dates }) {
 
 export function ConsultationModal({ isOpen, onClose }) {
   const [submitted, setSubmitted] = useState(false);
+  const { settings } = useShop();
   if (!isOpen) return null;
   function close() {
     setSubmitted(false);
@@ -89,25 +75,42 @@ export function ConsultationModal({ isOpen, onClose }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              setSubmitted(true);
+              const data = new FormData(e.currentTarget);
+              if (settings.whatsapp)
+                window.open(
+                  whatsapp(
+                    settings.whatsapp,
+                    'Hello Aabharana Closet, I would like a bridal styling consultation. ' +
+                      [...data.values()].join(' / '),
+                  ),
+                  '_blank',
+                  'noopener,noreferrer',
+                );
+              else setSubmitted(true);
             }}
           >
             <label>
               Your name
-              <input required autoComplete="name" placeholder="Full name" />
+              <input
+                required
+                name="name"
+                autoComplete="name"
+                placeholder="Full name"
+              />
             </label>
             <label>
               WhatsApp number
               <input
                 required
                 type="tel"
+                name="phone"
                 autoComplete="tel"
                 placeholder="Include your country code"
               />
             </label>
             <label>
               Style preference
-              <select>
+              <select name="style">
                 <option>North & South Indian</option>
                 <option>South Indian temple jewellery</option>
                 <option>North Indian kundan, polki & jadau</option>
@@ -115,7 +118,8 @@ export function ConsultationModal({ isOpen, onClose }) {
               </select>
             </label>
             <button className="action">
-              Preview request <ArrowRight size={18} />
+              {settings.whatsapp ? 'Enquire on WhatsApp' : 'Preview request'}{' '}
+              <ArrowRight size={18} />
             </button>
           </form>
         </>
@@ -126,6 +130,7 @@ export function ConsultationModal({ isOpen, onClose }) {
 
 export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
   const [query, setQuery] = useState('');
+  const { products: JEWELLERY_CATALOG } = useShop();
   if (!isOpen) return null;
   const results = JEWELLERY_CATALOG.filter((p) =>
     [p.name, p.craft, p.region, p.category, p.origin, ...p.occasion]
@@ -135,7 +140,7 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
   );
   return (
     <HouseDialog name="search" variant="lookup" onClose={onClose}>
-      <p className="label">Aabharan</p>
+      <p className="label">Aabharana Closet</p>
       <h2>Search the collection</h2>
       <label className="search-field">
         <Search size={20} />
@@ -167,7 +172,9 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
           <img src={p.image} alt="" />
           <span>
             {p.name}
-            <small>{formatINR(p.baseRent3Day)} / 3 days</small>
+            <small>
+              {formatDKK(p.rates[1])} / day · Buy {formatDKK(p.sale)}
+            </small>
           </span>
           <ArrowRight size={17} />
         </button>

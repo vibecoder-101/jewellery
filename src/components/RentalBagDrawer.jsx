@@ -1,127 +1,165 @@
 import { useState } from 'react';
 import { Trash2, ArrowRight } from 'lucide-react';
 import HouseDialog from './HouseDialog';
-import { formatINR, formatShortDate, getRentalWindow } from '../data/catalog';
+import { request, formatDKK as money, getRentalWindow } from '../data/catalog';
+import { useShop } from '../useShop';
+import { Terms } from './StoreInfo';
 
 export default function RentalBagDrawer({
   isOpen,
   items,
-  onClose,
   onRemoveItem,
   onClearBag,
+  onClose,
 }) {
-  const [checkedOut, setCheckedOut] = useState(false);
-  const [bookingRef, setBookingRef] = useState('');
-
-  const subtotalRent = items.reduce(
-    (sum, item) => sum + item.fee + item.waiverFee,
-    0,
-  );
-  const totalDeposit = items.reduce((sum, item) => sum + item.deposit, 0);
-  const grandTotal = subtotalRent + totalDeposit;
-
-  const handleConfirm = () => {
-    const code = 'AAB-' + Math.floor(100000 + Math.random() * 900000);
-    setBookingRef(code);
-    setCheckedOut(true);
-  };
-
-  const handleDone = () => {
-    setCheckedOut(false);
-    onClearBag();
-    onClose();
-  };
-
+  const [busy, pending] = useState(false);
+  const [error, fail] = useState('');
+  const [receipt, done] = useState('');
+  const { refresh, settings } = useShop();
   if (!isOpen) return null;
+  function close() {
+    if (!busy) {
+      done('');
+      fail('');
+      onClose();
+    }
+  }
+  const sum = (key) => items.reduce((total, p) => total + p[key], 0);
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    pending(true);
+    fail('');
+    try {
+      const order = await request('orders', {
+        demo: settings.demo,
+        ...Object.fromEntries(new FormData(e.currentTarget)),
+        items: items.map(({ piece: _piece, ...line }) => line),
+      });
+      done(order.id);
+      onClearBag();
+    } catch (err) {
+      fail(err.message);
+    } finally {
+      refresh();
+      pending(false);
+    }
+  }
   return (
-    <HouseDialog
-      name="rental bag"
-      onClose={checkedOut ? handleDone : onClose}
-      variant="bag-panel"
-    >
-      <p className="label">Aabharan</p>
-      {checkedOut ? (
+    <HouseDialog name="shopping bag" variant="bag-panel" onClose={close}>
+      <p className="label">Aabharana Closet</p>
+      {receipt ? (
         <>
-          <h2>Reservation preview</h2>
+          <h2>Order received</h2>
+          <p className="note">Reference {receipt}</p>
           <p className="note">
-            Demo reference {bookingRef}. No dates have been held and no payment
-            has been taken.
+            {settings.demo
+              ? 'Test order saved.'
+              : 'Your items are held pending confirmation. Payment and handover will be arranged directly.'}{' '}
+            No payment has been taken.
           </p>
-          <button className="action" onClick={handleDone}>
-            Back to collection
+          <button className="action" onClick={close}>
+            Done
           </button>
         </>
       ) : (
         <>
-          <h2>Your rental bag</h2>
+          <h2>Your bag</h2>
           {!items.length ? (
-            <>
-              <p className="note">
-                Your bag is empty. Choose a piece to see available dates and
-                matching jewellery.
-              </p>
-              <button
-                className="action"
-                onClick={() => {
-                  onClose();
-                  requestAnimationFrame(() =>
-                    document.getElementById('catalog').scrollIntoView(),
-                  );
-                }}
-              >
-                Explore collection <ArrowRight size={18} />
-              </button>
-            </>
+            <button
+              className="action"
+              onClick={() => {
+                close();
+                requestAnimationFrame(() =>
+                  document.getElementById('catalog').scrollIntoView(),
+                );
+              }}
+            >
+              Explore collection <ArrowRight size={18} />
+            </button>
           ) : (
             <>
-              {items.map((item, i) => {
-                const win = getRentalWindow(item.eventDate, item.rentalTier);
-                return (
-                  <div className="bag-item" key={i}>
-                    <img src={item.piece.image} alt="" />
-                    <div>
-                      <h3>{item.piece.name}</h3>
-                      <small>
-                        {formatShortDate(item.eventDate)} · {item.rentalTier}{' '}
-                        days
-                      </small>
-                      <small>
-                        Delivery {formatShortDate(win.arriveDate)} · Pickup{' '}
-                        {formatShortDate(win.returnDate)}
-                      </small>
-                      <small>Deposit {formatINR(item.deposit)}</small>
-                      <strong>{formatINR(item.fee + item.waiverFee)}</strong>
-                    </div>
-                    <button
-                      aria-label="Remove item"
-                      onClick={() => onRemoveItem(i)}
-                    >
-                      <Trash2 size={17} />
-                    </button>
+              {items.map((item, i) => (
+                <div className="bag-item" key={i}>
+                  <img src={item.piece.image} alt="" />
+                  <div>
+                    <h3>{item.names.join(' + ')}</h3>
+                    {item.mode === 'buy' ? (
+                      <small>Direct purchase</small>
+                    ) : (
+                      <>
+                        <small>
+                          Rental · {item.date} · {item.days}{' '}
+                          {item.days === 1 ? 'day' : 'days'}
+                        </small>
+                        <small>
+                          Return{' '}
+                          {getRentalWindow(item.date, item.days).returnDate}
+                        </small>
+                        <small>Refundable deposit {money(item.deposit)}</small>
+                      </>
+                    )}
+                    <strong>{money(item.fee)}</strong>
                   </div>
-                );
-              })}
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      fail('');
+                      onRemoveItem(i);
+                    }}
+                    aria-label="Remove item"
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+              ))}
               <div className="sums">
                 <div className="sum-line">
-                  Rental & care <span>{formatINR(subtotalRent)}</span>
+                  Items <span>{money(sum('fee'))}</span>
                 </div>
-                <div className="sum-line">
-                  Refundable deposits <span>{formatINR(totalDeposit)}</span>
-                </div>
-                <div className="sum-line">
-                  Insured delivery & pickup <span>Included</span>
-                </div>
+                {sum('deposit') > 0 && (
+                  <div className="sum-line">
+                    Refundable deposits <span>{money(sum('deposit'))}</span>
+                  </div>
+                )}
                 <div className="sum-line total">
-                  Total <span>{formatINR(grandTotal)}</span>
+                  Total <span>{money(sum('total'))}</span>
                 </div>
               </div>
-              <p className="note">
-                ID verification takes place before dispatch. Deposits are
-                refundable within 48 hours of return.
-              </p>
-              <button className="action" onClick={handleConfirm}>
-                Preview reservation <ArrowRight size={18} />
-              </button>
+              <form onSubmit={submit}>
+                <label>
+                  Your name
+                  <input
+                    required
+                    maxLength="100"
+                    name="customer"
+                    autoComplete="name"
+                  />
+                </label>
+                <label>
+                  Phone or email
+                  <input required maxLength="150" name="contact" />
+                </label>
+                <Terms />
+                <label>
+                  <input type="checkbox" required /> I agree to the terms and
+                  conditions.
+                </label>
+                <p>
+                  {settings.demo
+                    ? 'Test orders reserve sample stock.'
+                    : 'Payment and handover are arranged after confirmation.'}{' '}
+                  No online payment.
+                </p>
+                {error && <p role="alert">{error}</p>}
+                <button disabled={busy} className="action">
+                  {busy
+                    ? 'Saving…'
+                    : settings.demo
+                      ? 'Place test order'
+                      : 'Place order'}
+                </button>
+              </form>
             </>
           )}
         </>

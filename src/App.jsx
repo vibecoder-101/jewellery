@@ -12,21 +12,38 @@ import {
   ConsultationModal,
   SearchOverlay,
 } from './components/UtilityModals';
-import { JEWELLERY_CATALOG, checkPieceAvailability } from './data/catalog';
-
-// Featured specimens selectable in the hero 3D jharokha arch
-const HERO_SLIDES = [
-  JEWELLERY_CATALOG[0], // Padmavati Lotus Jadau (Front Polki ⇄ Back Meenakari!)
-  JEWELLERY_CATALOG[1], // Deccan Meher Polki Choker
-  JEWELLERY_CATALOG[2], // Thanjavur Lakshmi Kasulaperu Haram
-];
-
+import {
+  checkPieceAvailability,
+  addDays,
+  today,
+  productPath,
+} from './data/catalog';
+import { useShop } from './useShop';
+import { Highlights } from './components/StoreInfo';
 export default function App() {
+  const { products, settings } = useShop();
+  const [sub, setSub] = useState('All');
+  const [mode, setMode] = useState('rent');
+  const [picked, pick] = useState(
+    () => products.find((p) => productPath(p) === location.pathname)?.id,
+  );
+  const inspectedPiece = products.find((p) => p.id === picked);
+  function setInspectedPiece(p, kind = 'rent') {
+    setMode(kind);
+    pick(p?.id);
+    if (!p && location.pathname.startsWith('/product/'))
+      history.replaceState(null, '', '/');
+  }
+  const HERO_SLIDES = [
+    null,
+    products.find((p) => p.id === 'ab-02'),
+    products.find((p) => p.id === 'ab-03'),
+  ];
   const [heroSlideIdx, setHeroSlideIdx] = useState(0);
 
   // Rental-first global booking state
-  const [eventDate, setEventDate] = useState('2027-01-14');
-  const [rentalTier, setRentalTier] = useState(3);
+  const [eventDate, setEventDate] = useState(() => addDays(today(), 1));
+  const [rentalTier, setRentalTier] = useState(1);
   const [onlyAvailable, setOnlyAvailable] = useState(false);
 
   // Filters
@@ -36,18 +53,18 @@ export default function App() {
   const [showWishlistOnly, setShowWishlistOnly] = useState(false);
 
   // User state
-  const [wishlist, setWishlist] = useState(['ab-01']);
+  const [wishlist, setWishlist] = useState([]);
   const [bagItems, setBagItems] = useState([]);
 
   // Modals & Drawers
-  const [inspectedPiece, setInspectedPiece] = useState(null);
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [consultationOpen, setConsultationOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   const filteredItems = useMemo(() => {
-    return JEWELLERY_CATALOG.filter((item) => {
+    return products.filter((item) => {
+      if (sub !== 'All' && item.subcategory !== sub) return false;
       if (showWishlistOnly && !wishlist.includes(item.id)) return false;
       if (selectedRegion !== 'All' && item.region !== selectedRegion)
         return false;
@@ -65,6 +82,8 @@ export default function App() {
       return true;
     });
   }, [
+    products,
+    sub,
     selectedRegion,
     selectedOccasion,
     selectedCategory,
@@ -92,11 +111,13 @@ export default function App() {
     setSelectedOccasion('All');
     setSelectedCategory('all');
     setOnlyAvailable(false);
+    setSub('All');
   };
 
   const handleApplyEditFilter = (filterObj) => {
     setShowWishlistOnly(false);
     setOnlyAvailable(false);
+    setSub('All');
     setSelectedCategory(filterObj.category || 'all');
     setSelectedRegion(filterObj.region || 'All');
     setSelectedOccasion(filterObj.occasion || 'All');
@@ -107,6 +128,7 @@ export default function App() {
     setSelectedOccasion('All');
     setSelectedCategory('all');
     setOnlyAvailable(false);
+    setSub('All');
     setShowWishlistOnly(false);
   };
 
@@ -126,24 +148,30 @@ export default function App() {
       <main>
         <HeroSection
           heroPiece={HERO_SLIDES[heroSlideIdx]}
+          heroImage={settings.hero}
+          slidesEnabled={!!(HERO_SLIDES[1] && HERO_SLIDES[2])}
           onBrowse={() => {
             handleResetFilters();
             requestAnimationFrame(() =>
               document.getElementById('catalog').scrollIntoView(),
             );
           }}
-          activeSlideIndex={heroSlideIdx}
+          activeSlideIndex={HERO_SLIDES[heroSlideIdx] ? heroSlideIdx : 0}
           onSelectHeroSlide={setHeroSlideIdx}
           onOpenInspector={setInspectedPiece}
         />
 
-        <ScrollShowcase3D
-          onOpenInspector={(piece) => setInspectedPiece(piece)}
-        />
+        <ScrollShowcase3D onOpenInspector={setInspectedPiece} />
 
         <CategoryStripAndEdits onApplyEditFilter={handleApplyEditFilter} />
+        <Highlights onOpen={setInspectedPiece} />
         <RentalCatalog
-          onSelectCategory={setSelectedCategory}
+          sub={sub}
+          setSub={setSub}
+          onSelectCategory={(c) => {
+            setSelectedCategory(c);
+            setSub('All');
+          }}
           items={filteredItems}
           wishlistOnly={showWishlistOnly}
           selectedRegion={selectedRegion}
@@ -159,7 +187,7 @@ export default function App() {
           setOnlyAvailable={setOnlyAvailable}
           wishlist={wishlist}
           onToggleWishlist={handleToggleWishlist}
-          onOpenInspector={(piece) => setInspectedPiece(piece)}
+          onOpenInspector={setInspectedPiece}
           onResetFilters={handleResetFilters}
         />
 
@@ -173,12 +201,13 @@ export default function App() {
       <RentalInspectorModal
         key={inspectedPiece?.id || 'closed'}
         piece={inspectedPiece}
+        initialMode={mode}
         eventDate={eventDate}
         setEventDate={setEventDate}
         rentalTier={rentalTier}
         setRentalTier={setRentalTier}
         onClose={() => setInspectedPiece(null)}
-        onSelectPiece={(next) => setInspectedPiece(next)}
+        onSelectPiece={setInspectedPiece}
         onAddToBag={handleAddToBag}
       />
 

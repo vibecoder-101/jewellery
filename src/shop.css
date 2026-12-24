@@ -1,0 +1,339 @@
+﻿.wordmark {
+  font-size: clamp(18px, 1.85vw, 28px);
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+.mast .wordmark .crest {
+  width: 46px;
+}
+.campaign h1 {
+  font-size: min(4.55vw, 9.8vh);
+  line-height: 1.13;
+}
+.product {
+  display: block;
+}
+.product:hover img {
+  transform: scale(1.04);
+}
+.products article {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.modes,
+.set-items {
+  display: flex;
+  gap: 9px;
+  margin: 14px 0;
+}
+.modes button {
+  flex: 1;
+  padding: 10px 6px;
+  border: 1px solid var(--wine);
+  color: var(--wine);
+  font-size: 14px;
+}
+.modes button:hover,
+.modes button[aria-pressed='true'],
+.products .modes button:first-child {
+  background: var(--wine);
+  color: white;
+}
+.set-items {
+  flex-wrap: wrap;
+}
+.set-items div {
+  flex: 1;
+  font-size: 13px;
+}
+.set-items img {
+  width: 66px;
+  height: 66px;
+  object-fit: cover;
+}
+.wa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #174b39;
+  padding: 14px;
+  border: 1px solid #174b39;
+  margin-top: 14px;
+}
+.detail-copy .action {
+  margin-top: 12px;
+}
+.demo-note {
+  font-size: 13px;
+  color: var(--wine);
+  margin: 10px 0 16px;
+}
+.rental-fields fieldset button {
+  font-size: 13px;
+}
+.rental-fields fieldset button:first-child {
+  flex: 1.6 0 30%;
+}
+.rental-fields fieldset button:not(:first-child) {
+  flex: 1;
+}
+.highlights,
+.information {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5vw;
+  border-top: 1px solid var(--line);
+}
+.highlights h2,
+.information h2 {
+  font-size: clamp(30px, 3vw, 52px);
+  margin-bottom: 28px;
+}
+.highlights > div,
+.information > div {
+  scroll-margin-top: 110px;
+}
+.highlights .suggest {
+  grid-template-columns: 84px 1fr auto;
+}
+.information {
+  line-height: 1.8;
+}
+.information a {
+  display: block;
+  margin: 10px 0;
+}
+.information blockquote {
+  font: 400 21px/1.5 var(--font-serif);
+  margin-bottom: 18px;
+}
+#terms {
+  grid-column: 1/-1;
+}
+.policy details {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.policy summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.policy p {
+  padding: 10px 0;
+  white-space: pre-line;
+}
+.owner {
+  max-width: 1050px;
+  margin: auto;
+}
+.owner .category-nav,
+.owner h2 {
+  margin: 20px 0;
+}
+.owner form {
+  max-width: 590px;
+  display: grid;
+  gap: 16px;
+}
+.owner article {
+  padding: 25px 0;
+  border-bottom: 1px solid var(--line);
+}
+.owner img {
+  max-width: 100px;
+  max-height: 100px;
+  object-fit: cover;
+}
+.owner input:not([type='checkbox']),
+.owner textarea,
+.owner select {
+  display: block;
+  border: 1px solid var(--line);
+  padding: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+.owner textarea {
+  min-height: 120px;
+}
+.owner [role='status'],
+[role='alert'] {
+  color: var(--wine);
+  margin: 15px 0;
+}
+.owner .action {
+  margin-bottom: 20px;
+}
+.offline {
+  background: var(--paper);
+  position: fixed;
+  bottom: 0;
+  z-index: 60;
+  padding: 12px;
+}
+.panel-body,
+.owner {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .mast nav {
+    gap: 16px;
+    font-size: 13px;
+  }
+  .dates button {
+    padding: 8px;
+  }
+}
+@media (max-width: 950px) {
+  #catalog .section-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+  .sort-row {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 760px) {
+  .mast .wordmark {
+    font-size: clamp(13px, 3.84vw, 21px);
+    letter-spacing: 0.048em;
+  }
+  .mast .wordmark .crest {
+    width: 35px;
+  }
+  .campaign h1 {
+    font-size: min(9.3vw, 5.4svh);
+  }
+  .highlights,
+  .information {
+    grid-template-columns: 100%;
+    gap: 40px;
+  }
+  .highlights .suggest {
+    grid-template-columns: 64px 1fr auto;
+  }
+  .sort-row {
+    gap: 10px 16px;
+  }
+  .dates button {
+    font-size: 12px;
+    padding: 10px 2px;
+    gap: 4px;
+  }
+  .modes button {
+    font-size: 13px;
+    padding: 10px 4px;
+  }
+  .products .modes {
+    margin: 10px 0 0;
+  }
+  .product .price,
+  .product .price span {
+    font-size: 12px;
+  }
+  .rental-fields fieldset button {
+    font-size: 12px;
+  }
+  .owner .category-nav {
+    flex-wrap: wrap;
+    gap: 10px 20px;
+  }
+  .owner .suggest {
+    grid-template-columns: 58px 1fr auto;
+    font-size: 14px;
+  }
+  .mast nav,
+  .mast nav:last-of-type {
+    gap: 10px;
+  }
+  .bag-item {
+    grid-template-columns: 60px minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 370px) {
+  .dates {
+    flex-wrap: wrap;
+  }
+  .dates button:first-child {
+    flex-basis: 100%;
+    border: 0;
+  }
+  .mast .wordmark {
+    font-size: 12px;
+  }
+  .select-wrap {
+    max-width: 100%;
+  }
+  .select-wrap select {
+    max-width: 100%;
+  }
+}
+
+.detail-copy h2 {
+  font-size: clamp(29px, 2.6vw, 40px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.detail-copy .note {
+  margin: 13px 0 18px;
+  font-size: 14px;
+}
+.order-options button {
+  display: grid;
+  gap: 3px;
+  min-height: 72px;
+  align-content: center;
+  border-color: var(--line);
+  font-size: 13px;
+}
+.order-options button[aria-pressed='true'] {
+  border-color: var(--wine);
+}
+.order-options strong {
+  font-size: 17px;
+  font-weight: 500;
+}
+.piece-options {
+  display: flex;
+  gap: clamp(12px, 2vw, 30px);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.piece-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-height: 44px;
+}
+.piece-options button:before {
+  content: '';
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 1px solid #b2a59b;
+  border-radius: 50%;
+}
+.piece-options button[aria-pressed='true']:before {
+  background: var(--wine);
+  border-color: var(--wine);
+  box-shadow: inset 0 0 0 3px var(--paper);
+}
+.detail-copy .rental-fields {
+  margin: 18px 0;
+  gap: 16px;
+}
+.detail-copy .sums {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 420px) {
+  .piece-options button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .order-options strong {
+    font-size: 15px;
+  }
+}

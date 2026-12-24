@@ -1,28 +1,31 @@
-﻿import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { useShop } from '../useShop';
+import { StoreInfo } from './StoreInfo';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { LotusCrest } from './OrnamentMarks';
 
 const steps = [
   [
     'Choose your dates',
-    'Select your celebration date and a rental period of three, five or seven days.',
+    'Select your celebration date and a rental period of one, three, five or seven days.',
   ],
   [
     'Find your pieces',
-    'Compare the photographs and 3D views. Add matching pieces to your selection.',
+    'Zoom in to see the craftsmanship. Add matching pieces to your selection.',
   ],
   [
     'Receive your jewellery',
-    'Your pieces arrive two days before the event, cleaned and packed in a protective case.',
+    'Confirm collection or delivery with us before your first rental day.',
   ],
   [
     'Arrange the return',
-    'Repack the jewellery for insured pickup. Your deposit is returned within 48 hours of collection.',
+    'Return your jewellery on the agreed date. See our terms for deposit refunds.',
   ],
 ];
 export default function HeritageAndProcess({
   onFilterRegion,
   onOpenConsultation,
 }) {
+  const { settings } = useShop();
   function browse(region) {
     onFilterRegion(region);
     requestAnimationFrame(() =>
@@ -34,23 +37,15 @@ export default function HeritageAndProcess({
       <section id="heritage">
         <img
           loading="lazy"
-          src="/images/hero-editorial.jpg"
+          src={settings.heritage}
           alt="Gold jhumkas and layered jewellery worn with an ivory silk sari"
         />
         <div>
-          <div className="label">The house of Aabharan</div>
+          <div className="label">About us · Aabharana Closet</div>
           <h2>
             Jewellery with a sense <em>of place.</em>
           </h2>
-          <p>
-            In the Deccan, uncut polki stones catch the light in broad,
-            irregular facets. In Tamil Nadu, goldsmiths work a temple motif into
-            each coin of a kasulaperu necklace.
-          </p>
-          <p>
-            Discover both traditions in pieces selected for the way they sit
-            against silk, move with you and frame the face.
-          </p>
+          <p>{settings.about}</p>
           <button onClick={() => browse('North & Deccan')}>
             North & Deccan jadau <ArrowUpRight size={17} />
           </button>
@@ -60,7 +55,7 @@ export default function HeritageAndProcess({
         </div>
       </section>
       <section id="process" className="page-block">
-        <div className="label">Renting with Aabharan</div>
+        <div className="label">Renting with Aabharana Closet</div>
         <h2>How it works</h2>
         <ol>
           {steps.map(([name, desc], i) => (
@@ -84,11 +79,12 @@ export default function HeritageAndProcess({
           </button>
         </div>
       </section>
+      <StoreInfo />
       <footer>
         <div className="footer-grid">
           <a className="wordmark" href="#top">
             <LotusCrest className="crest" />
-            Aabharan
+            Aabharana Closet
           </a>
           <div>
             <h4>Collections</h4>
@@ -107,20 +103,15 @@ export default function HeritageAndProcess({
             <button onClick={onOpenConsultation}>Private styling</button>
           </div>
           <div>
-            <h4>Private viewings</h4>
-            <p>
-              Jubilee Hills, Hyderabad
-              <br />
-              Mehrauli, New Delhi
-              <br />
-              Poes Garden, Chennai
-            </p>
-            <a href="mailto:concierge@aabharan.in">concierge@aabharan.in</a>
-            <a href="tel:+914048219000">+91 40 4821 9000</a>
+            <h4>Aabharana Closet</h4>
+            <a href="#heritage">About us</a>
+            <a href="#contact">Contact us</a>
+            <a href="#reviews">Customer reviews</a>
+            <a href="#terms">Terms & conditions</a>
           </div>
         </div>
         <div className="colophon">
-          © 2026 Aabharan Fine Rental House <a href="#top">Back to top ↑</a>
+          © 2026 Aabharana Closet <a href="#top">Back to top ↑</a>
         </div>
       </footer>
     </>

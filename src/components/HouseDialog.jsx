@@ -1,6 +1,6 @@
-﻿import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import { RENTAL_TIERS } from '../data/catalog';
+import { today, RENTAL_TIERS } from '../data/catalog';
 
 export default function HouseDialog({ name, onClose, variant = '', children }) {
   const ref = useRef(null);
@@ -22,6 +22,7 @@ export default function HouseDialog({ name, onClose, variant = '', children }) {
       className={'panel ' + variant}
       aria-label={name}
       onCancel={(e) => {
+        e.stopPropagation();
         e.preventDefault();
         onClose();
       }}
@@ -54,6 +55,7 @@ export function RentalDates({
         <input
           id="inspector-event-date"
           type="date"
+          min={today()}
           value={eventDate}
           onChange={(e) => setEventDate(e.target.value)}
         />

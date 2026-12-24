@@ -1,0 +1,132 @@
+import { createPortal } from 'react-dom';
+import { useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import HouseDialog from './HouseDialog';
+import './gallery.css';
+
+export default function ProductGallery({ piece }) {
+  const [selected, select] = useState(0);
+  const [expanded, expand] = useState(false);
+  const start = useRef(null);
+  const swiped = useRef(false);
+  const { photos, name } = piece;
+  const count = photos.length;
+  const index = selected < count ? selected : 0;
+  function move(delta) {
+    select((index + delta + count) % count);
+  }
+  function gallery(full) {
+    return (
+      <div
+        className="photo-gallery"
+        role="group"
+        aria-label={name + ' photos'}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            move(e.key === 'ArrowRight' ? 1 : -1);
+          }
+        }}
+      >
+        <div className="photo-frame">
+          <button
+            className="photo-zoom"
+            data-focus=""
+            aria-label={full ? 'Return to product' : 'View fullscreen photo'}
+            onClick={(e) => {
+              if (!swiped.current || !e.detail) expand(!full);
+            }}
+            onPointerDown={(e) => {
+              swiped.current = false;
+              start.current = [e.clientX, e.clientY];
+            }}
+            onPointerCancel={() => {
+              start.current = null;
+            }}
+            onPointerUp={(e) => {
+              if (!start.current) return;
+              const dx = e.clientX - start.current[0],
+                dy = e.clientY - start.current[1];
+              start.current = null;
+              if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) {
+                swiped.current = true;
+                move(dx < 0 ? 1 : -1);
+              }
+            }}
+          >
+            <img
+              key={photos[index]}
+              draggable={false}
+              src={photos[index]}
+              alt={name + ' — photo ' + (index + 1)}
+            />
+            {!full && (
+              <span>
+                <Maximize2 size={17} />
+              </span>
+            )}
+          </button>
+          {count > 1 && (
+            <>
+              <button
+                aria-label="Previous photo"
+                className="photo-prev"
+                onClick={() => move(-1)}
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <button
+                aria-label="Next photo"
+                className="photo-next"
+                onClick={() => move(1)}
+              >
+                <ChevronRight size={20} />
+              </button>
+              <span className="photo-count" aria-live="polite">
+                {index + 1} / {count}
+              </span>
+            </>
+          )}
+        </div>
+        {count > 1 && (
+          <div className="photo-strip">
+            {photos.map((url, i) => (
+              <button
+                key={url}
+                aria-label={'Show photo ' + (i + 1)}
+                aria-pressed={i === index}
+                ref={(node) => {
+                  if (node && i === index) {
+                    const row = node.parentElement;
+                    row.scrollLeft =
+                      node.offsetLeft -
+                      (row.clientWidth - node.offsetWidth) / 2;
+                  }
+                }}
+                onClick={() => select(i)}
+              >
+                <img src={url} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <>
+      {gallery(false)}
+      {expanded &&
+        createPortal(
+          <HouseDialog
+            name="photo preview"
+            variant="photo-preview"
+            onClose={() => expand(false)}
+          >
+            {gallery(true)}
+          </HouseDialog>,
+          document.body,
+        )}
+    </>
+  );
+}

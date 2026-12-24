@@ -1,0 +1,330 @@
+[
+  {
+    "id": "ab-01",
+    "name": "Padmavati Lotus Jadau Medallion",
+    "sku": "AB-NZ-104",
+    "category": "necklaces",
+    "region": "North & Deccan",
+    "craft": "Nizami Jadau & Meenakari",
+    "occasion": [
+      "Sangeet",
+      "Reception",
+      "Festive"
+    ],
+    "weightGrams": 54,
+    "image": "/images/hero-pendant-front.jpg",
+    "backImage": "/images/hero-pendant-back.jpg",
+    "origin": "Hyderabad & Jaipur",
+    "story": "Twelve polki petals form a lotus on the front of this medallion. Turn it over to see two peacocks in red and green meenakari.",
+    "subcategory": "Medallions",
+    "rates": {
+      "1": 225,
+      "3": 450,
+      "5": 675,
+      "7": 900
+    },
+    "sale": 2025,
+    "deposit": 450,
+    "members": [
+      "ab-05"
+    ],
+    "model": true,
+    "bestseller": false,
+    "active": true
+  },
+  {
+    "id": "ab-02",
+    "name": "Deccan Meher Polki Choker",
+    "sku": "AB-NZ-208",
+    "category": "chokers",
+    "region": "North & Deccan",
+    "craft": "Kundan & Uncut Polki",
+    "occasion": [
+      "Sangeet",
+      "Reception",
+      "Muhurtham"
+    ],
+    "weightGrams": 112,
+    "image": "/images/nizami-choker.jpg",
+    "backImage": "",
+    "origin": "Old Hyderabad Atelier",
+    "story": "Hidden hinges let this polki collar follow the curve of the neck. Emerald drops line the lower edge.",
+    "subcategory": "Polki chokers",
+    "rates": {
+      "1": 395,
+      "3": 790,
+      "5": 1185,
+      "7": 1580
+    },
+    "sale": 3555,
+    "deposit": 790,
+    "members": [
+      "ab-10"
+    ],
+    "model": true,
+    "bestseller": true,
+    "active": true
+  },
+  {
+    "id": "ab-03",
+    "name": "Thanjavur Lakshmi Kasulaperu",
+    "sku": "AB-ST-312",
+    "category": "necklaces",
+    "region": "South Heritage",
+    "craft": "Temple Nakshi & Kemp",
+    "occasion": [
+      "Muhurtham",
+      "Festive"
+    ],
+    "weightGrams": 138,
+    "image": "/images/kasulaperu-haram.jpg",
+    "backImage": "",
+    "origin": "Coimbatore & Kumbakonam",
+    "story": "Fifty-two Lakshmi coins and red kemp stones form a long haram. Wear it over the pallu of a Kanjeevaram sari.",
+    "subcategory": "Long harams",
+    "rates": {
+      "1": 465,
+      "3": 930,
+      "5": 1395,
+      "7": 1860
+    },
+    "sale": 4185,
+    "deposit": 930,
+    "members": [
+      "ab-09"
+    ],
+    "model": true,
+    "bestseller": false,
+    "active": true
+  },
+  {
+    "id": "ab-04",
+    "name": "Meenakshi Nakshi Temple Pendant",
+    "sku": "AB-ST-401",
+    "category": "temple",
+    "region": "South Heritage",
+    "craft": "Deep Nakshi Repoussé",
+    "occasion": [
+      "Muhurtham",
+      "Festive"
+    ],
+    "weightGrams": 76,
+    "image": "/images/edit-temple-maroon.jpg",
+    "backImage": "",
+    "origin": "Madurai & Hyderabad",
+    "story": "Nakshi artisans worked the petals and halo in relief. The raised gold detail stands out against deep red silk.",
+    "subcategory": "Temple pendants",
+    "rates": {
+      "1": 340,
+      "3": 680,
+      "5": 1020,
+      "7": 1360
+    },
+    "sale": 3060,
+    "deposit": 680,
+    "members": [
+      "ab-09"
+    ],
+    "model": true,
+    "bestseller": false,
+    "active": true
+  },
+  {
+    "id": "ab-05",
+    "name": "Vana Botanical Leaf Drops",
+    "sku": "AB-CT-509",
+    "category": "earrings",
+    "region": "Contemporary",
+    "craft": "Lost-Wax Botanical Casting",
+    "occasion": [
+      "Cocktail",
+      "Sangeet",
+      "Festive"
+    ],
+    "weightGrams": 16,
+    "image": "/images/edit-jadau-silk.jpg",
+    "backImage": "",
+    "origin": "Jaipur Design Studio",
+    "story": "The shape of a pressed peepal leaf inspired these lightweight gold drops. Wear them with silk organza for a sangeet.",
+    "subcategory": "Drops",
+    "rates": {
+      "1": 95,
+      "3": 190,
+      "5": 285,
+      "7": 380
+    },
+    "sale": 855,
+    "deposit": 190,
+    "members": [
+      "ab-06"
+    ],
+    "model": true,
+    "bestseller": false,
+    "active": true
+  },
+  {
+    "id": "ab-06",
+    "name": "Surya Twisted Heritage Kadas",
+    "sku": "AB-CT-604",
+    "category": "bangles",
+    "region": "Contemporary",
+    "craft": "Hand-Twisted Granulation",
+    "occasion": [
+      "Cocktail",
+      "Reception",
+      "Festive"
+    ],
+    "weightGrams": 64,
+    "image": "/images/edit-emerald-velvet.jpg",
+    "backImage": "",
+    "origin": "Mumbai & Surat",
+    "story": "Fine rava beading follows the twist of these gold kadas. Stack them with glass bangles or wear one on each wrist.",
+    "subcategory": "Kadas",
+    "rates": {
+      "1": 155,
+      "3": 310,
+      "5": 465,
+      "7": 620
+    },
+    "sale": 1395,
+    "deposit": 310,
+    "members": [
+      "ab-05"
+    ],
+    "model": true,
+    "bestseller": true,
+    "active": true
+  },
+  {
+    "id": "ab-07",
+    "name": "Nizam Emerald Lotus Cocktail Ring",
+    "sku": "AB-NZ-702",
+    "category": "rings",
+    "region": "North & Deccan",
+    "craft": "Jadau Setting",
+    "occasion": [
+      "Reception",
+      "Cocktail",
+      "Sangeet"
+    ],
+    "weightGrams": 18,
+    "image": "/images/edit-polki-ring.jpg",
+    "backImage": "",
+    "origin": "Jaipur Atelier",
+    "story": "Eight polki petals surround an oval green cabochon. The adjustable band lets you choose which finger to wear it on.",
+    "subcategory": "Cocktail rings",
+    "rates": {
+      "1": 125,
+      "3": 250,
+      "5": 375,
+      "7": 500
+    },
+    "sale": 1125,
+    "deposit": 250,
+    "members": [
+      "ab-08"
+    ],
+    "model": true,
+    "bestseller": false,
+    "active": true
+  },
+  {
+    "id": "ab-08",
+    "name": "Utsav Navratna Jadau Bracelet",
+    "sku": "AB-BR-815",
+    "category": "bridal",
+    "region": "North & Deccan",
+    "craft": "Kundan Jadau Inlay",
+    "occasion": [
+      "Muhurtham",
+      "Sangeet",
+      "Reception"
+    ],
+    "weightGrams": 46,
+    "image": "/images/edit-bridal-celebration.jpg",
+    "backImage": "",
+    "origin": "Bikaner & Hyderabad",
+    "story": "Rubies and emeralds alternate in gold settings along this bracelet. Try it beside a narrow gold bangle.",
+    "subcategory": "Bracelets",
+    "rates": {
+      "1": 160,
+      "3": 320,
+      "5": 480,
+      "7": 640
+    },
+    "sale": 1440,
+    "deposit": 320,
+    "members": [
+      "ab-07"
+    ],
+    "model": true,
+    "bestseller": false,
+    "active": true
+  },
+  {
+    "id": "ab-09",
+    "name": "Kanchipuram Peacock Temple Jhumkas",
+    "sku": "AB-ST-902",
+    "category": "earrings",
+    "region": "South Heritage",
+    "craft": "Temple Nakshi & Pearl Gutta",
+    "occasion": [
+      "Muhurtham",
+      "Festive",
+      "Reception"
+    ],
+    "weightGrams": 34,
+    "image": "/images/temple-jhumkas.jpg",
+    "backImage": "",
+    "origin": "Nagercoil & Chennai",
+    "story": "Carved peacocks sit above gold domes edged with pearls. Detachable maati chains help support the earrings.",
+    "subcategory": "Jhumkas",
+    "rates": {
+      "1": 175,
+      "3": 350,
+      "5": 525,
+      "7": 700
+    },
+    "sale": 1575,
+    "deposit": 350,
+    "members": [
+      "ab-03"
+    ],
+    "model": true,
+    "bestseller": true,
+    "active": true
+  },
+  {
+    "id": "ab-10",
+    "name": "Chandni Polki Chandbalis & Tikka",
+    "sku": "AB-NZ-918",
+    "category": "bridal",
+    "region": "North & Deccan",
+    "craft": "Polki, Meenakari & Basra Drops",
+    "occasion": [
+      "Sangeet",
+      "Reception",
+      "Muhurtham"
+    ],
+    "weightGrams": 52,
+    "image": "/images/chandbali-tikka.jpg",
+    "backImage": "",
+    "origin": "Jaipur & Old Delhi",
+    "story": "These crescent chandbalis come with a matching maang tikka. Pale green emerald drops and clusters of seed pearls trim the set.",
+    "subcategory": "Chandbalis & tikka",
+    "rates": {
+      "1": 210,
+      "3": 420,
+      "5": 630,
+      "7": 840
+    },
+    "sale": 1890,
+    "deposit": 420,
+    "members": [
+      "ab-02"
+    ],
+    "model": true,
+    "bestseller": false,
+    "active": true
+  }
+]
