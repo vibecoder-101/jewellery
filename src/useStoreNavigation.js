@@ -1,0 +1,77 @@
+import { useState, useLayoutEffect } from 'react';
+import { productPath } from './data/catalog';
+
+function current() {
+  return {
+    path: location.pathname,
+    anchor: location.hash.slice(1),
+    ...history.state,
+  };
+}
+
+export default function useStoreNavigation(products) {
+  const [page, update] = useState(current);
+  const piece = products.find((p) => productPath(p) === page.path);
+  function navigate(url, mode = 'rent') {
+    history.replaceState({ ...history.state, scroll: window.scrollY }, '');
+    history.pushState({ mode }, '', url);
+    update(current());
+  }
+  function openPiece(item, mode) {
+    navigate(productPath(item), mode);
+  }
+  function browse() {
+    navigate('/#catalog');
+  }
+  function followLink(event) {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const link = event.target.closest('a');
+    const url = link?.getAttribute('href');
+    if (url?.startsWith('#') && piece) {
+      event.preventDefault();
+      navigate('/' + url);
+    } else if (url?.startsWith('/product/')) {
+      event.preventDefault();
+      navigate(url);
+    }
+  }
+  useLayoutEffect(() => {
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    const pop = () => update(current());
+    window.addEventListener('popstate', pop);
+    return () => {
+      history.scrollRestoration = previous;
+      window.removeEventListener('popstate', pop);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const target = document.getElementById(page.anchor);
+    if (page.scroll != null || !target)
+      window.scrollTo({ top: page.scroll || 0, behavior: 'instant' });
+    else target.scrollIntoView({ behavior: 'instant' });
+    if (page.path.startsWith('/product/'))
+      document.querySelector('.piece-page h1')?.focus({ preventScroll: true });
+  }, [page]);
+  useLayoutEffect(() => {
+    document.title = piece
+      ? piece.name + ' | Indian jewellery in Denmark | Aabharana Closet'
+      : 'Aabharana Closet | Indian Jewellery Rental & Sales in Denmark';
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.href = location.origin + page.path;
+    const schema = document.querySelector('script[type="application/ld+json"]');
+    if (schema && JSON.parse(schema.textContent).sku !== piece?.sku)
+      schema.remove();
+    document.querySelector('meta[name="description"]').content = piece
+      ? piece.story.slice(0, 160)
+      : 'Rent or buy Indian bridal jewellery in Denmark. Browse necklaces, jhumkas and complete wedding sets with one-day rentals and prices in DKK.';
+  }, [piece, page.path]);
+  return { piece, mode: page.mode || 'rent', openPiece, followLink, browse };
+}

@@ -57,6 +57,15 @@ export default function ProductGallery({ piece }) {
             <img
               key={photos[index]}
               draggable={false}
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                img
+                  .closest('.piece-portrait')
+                  ?.style.setProperty(
+                    '--photo-aspect',
+                    img.naturalWidth / img.naturalHeight,
+                  );
+              }}
               src={photos[index]}
               alt={name + ' — photo ' + (index + 1)}
             />

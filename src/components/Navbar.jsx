@@ -38,9 +38,6 @@ export default function Navbar({
   }, []);
   function browse(filter) {
     onNavFilter(filter);
-    requestAnimationFrame(() =>
-      document.getElementById('catalog').scrollIntoView(),
-    );
   }
   return (
     <>

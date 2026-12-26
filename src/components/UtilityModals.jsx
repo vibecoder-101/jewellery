@@ -33,7 +33,7 @@ export function EventDateModal({ isOpen, onClose, ...dates }) {
         onClick={() => {
           onClose();
           requestAnimationFrame(() =>
-            document.getElementById('catalog').scrollIntoView(),
+            document.getElementById('catalog')?.scrollIntoView(),
           );
         }}
       >

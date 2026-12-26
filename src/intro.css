@@ -1,0 +1,88 @@
+﻿.house-intro {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 100;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    #621c2b,
+    #3e0a17 65%,
+    #2c0812
+  );
+  color: #fff3df;
+  display: grid;
+  place-items: center;
+  animation: unveil 0.65s cubic-bezier(0.76, 0, 0.2, 1) 1.35s both;
+}
+.intro-signature {
+  display: grid;
+  justify-items: center;
+  gap: clamp(12px, 2.1vh, 22px);
+  animation: lift-signature 0.44s ease 1.29s forwards;
+}
+.intro-lotus {
+  width: clamp(76px, 8vw, 118px);
+  stroke-width: 1;
+  color: #e9bf80;
+}
+.intro-lotus path {
+  stroke-dasharray: 100;
+  animation: trace 0.78s ease-out both;
+}
+.intro-lotus path:nth-child(n + 3) {
+  animation-delay: 0.11s;
+}
+.intro-lotus path:nth-child(n + 5) {
+  animation-delay: 0.2s;
+}
+.intro-name {
+  font: 400 clamp(20px, 6vw, 70px)/1.28 var(--font-serif);
+  text-transform: uppercase;
+  letter-spacing: 0.085em;
+  animation: signature 0.75s cubic-bezier(0.22, 0.7, 0.25, 1) 0.21s both;
+}
+.intro-motto {
+  font: italic clamp(14px, 1.5vw, 22px)/1.5 var(--font-serif);
+  color: #efd1ab;
+  animation: signature 0.58s ease-out 0.49s both;
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes signature {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+@keyframes lift-signature {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes unveil {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .house-intro {
+    display: none;
+  }
+}

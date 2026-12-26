@@ -10,6 +10,7 @@ export default function RentalBagDrawer({
   items,
   onRemoveItem,
   onClearBag,
+  onBrowse,
   onClose,
 }) {
   const [busy, pending] = useState(false);
@@ -70,9 +71,7 @@ export default function RentalBagDrawer({
               className="action"
               onClick={() => {
                 close();
-                requestAnimationFrame(() =>
-                  document.getElementById('catalog').scrollIntoView(),
-                );
+                onBrowse();
               }}
             >
               Explore collection <ArrowRight size={18} />

@@ -5,35 +5,22 @@ import ScrollShowcase3D from './components/ScrollShowcase3D';
 import CategoryStripAndEdits from './components/CategoryStripAndEdits';
 import RentalCatalog from './components/RentalCatalog';
 import HeritageAndProcess from './components/HeritageAndProcess';
-import RentalInspectorModal from './components/RentalInspectorModal';
+import ProductPage from './components/ProductPage';
+import useStoreNavigation from './useStoreNavigation';
 import RentalBagDrawer from './components/RentalBagDrawer';
 import {
   EventDateModal,
   ConsultationModal,
   SearchOverlay,
 } from './components/UtilityModals';
-import {
-  checkPieceAvailability,
-  addDays,
-  today,
-  productPath,
-} from './data/catalog';
+import { checkPieceAvailability, addDays, today } from './data/catalog';
 import { useShop } from './useShop';
 import { Highlights } from './components/StoreInfo';
 export default function App() {
   const { products, settings } = useShop();
   const [sub, setSub] = useState('All');
-  const [mode, setMode] = useState('rent');
-  const [picked, pick] = useState(
-    () => products.find((p) => productPath(p) === location.pathname)?.id,
-  );
-  const inspectedPiece = products.find((p) => p.id === picked);
-  function setInspectedPiece(p, kind = 'rent') {
-    setMode(kind);
-    pick(p?.id);
-    if (!p && location.pathname.startsWith('/product/'))
-      history.replaceState(null, '', '/');
-  }
+  const { piece, mode, openPiece, followLink, browse } =
+    useStoreNavigation(products);
   const HERO_SLIDES = [
     null,
     products.find((p) => p.id === 'ab-02'),
@@ -133,87 +120,93 @@ export default function App() {
   };
 
   return (
-    <div className="house">
+    <div className="house" onClick={followLink}>
       <Navbar
         eventDate={eventDate}
         onOpenDateModal={() => setDateModalOpen(true)}
         onOpenConsultation={() => setConsultationOpen(true)}
         onOpenBag={() => setBagOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
-        onNavFilter={handleNavFilter}
+        onNavFilter={(filter) => {
+          handleNavFilter(filter);
+          browse();
+        }}
         bagCount={bagItems.length}
         wishlistCount={wishlist.length}
       />
 
-      <main>
-        <HeroSection
-          heroPiece={HERO_SLIDES[heroSlideIdx]}
-          heroImage={settings.hero}
-          slidesEnabled={!!(HERO_SLIDES[1] && HERO_SLIDES[2])}
-          onBrowse={() => {
-            handleResetFilters();
-            requestAnimationFrame(() =>
-              document.getElementById('catalog').scrollIntoView(),
-            );
-          }}
-          activeSlideIndex={HERO_SLIDES[heroSlideIdx] ? heroSlideIdx : 0}
-          onSelectHeroSlide={setHeroSlideIdx}
-          onOpenInspector={setInspectedPiece}
-        />
-
-        <ScrollShowcase3D onOpenInspector={setInspectedPiece} />
-
-        <CategoryStripAndEdits onApplyEditFilter={handleApplyEditFilter} />
-        <Highlights onOpen={setInspectedPiece} />
-        <RentalCatalog
-          sub={sub}
-          setSub={setSub}
-          onSelectCategory={(c) => {
-            setSelectedCategory(c);
-            setSub('All');
-          }}
-          items={filteredItems}
-          wishlistOnly={showWishlistOnly}
-          selectedRegion={selectedRegion}
-          setSelectedRegion={setSelectedRegion}
-          selectedOccasion={selectedOccasion}
-          setSelectedOccasion={setSelectedOccasion}
-          selectedCategory={selectedCategory}
+      {piece ? (
+        <ProductPage
+          key={piece.id}
+          piece={piece}
+          initialMode={mode}
           eventDate={eventDate}
-          onOpenDateModal={() => setDateModalOpen(true)}
+          setEventDate={setEventDate}
           rentalTier={rentalTier}
           setRentalTier={setRentalTier}
-          onlyAvailable={onlyAvailable}
-          setOnlyAvailable={setOnlyAvailable}
-          wishlist={wishlist}
-          onToggleWishlist={handleToggleWishlist}
-          onOpenInspector={setInspectedPiece}
-          onResetFilters={handleResetFilters}
+          onSelectPiece={openPiece}
+          onAddToBag={handleAddToBag}
+          saved={wishlist.includes(piece.id)}
+          onSave={() => handleToggleWishlist(piece.id)}
         />
+      ) : (
+        <main>
+          <HeroSection
+            heroPiece={HERO_SLIDES[heroSlideIdx]}
+            heroImage={settings.hero}
+            slidesEnabled={!!(HERO_SLIDES[1] && HERO_SLIDES[2])}
+            onBrowse={() => {
+              handleResetFilters();
+              requestAnimationFrame(() =>
+                document.getElementById('catalog').scrollIntoView(),
+              );
+            }}
+            activeSlideIndex={HERO_SLIDES[heroSlideIdx] ? heroSlideIdx : 0}
+            onSelectHeroSlide={setHeroSlideIdx}
+            onOpenInspector={openPiece}
+          />
 
-        <HeritageAndProcess
-          onFilterRegion={handleNavFilter}
-          onOpenConsultation={() => setConsultationOpen(true)}
-        />
-      </main>
+          <ScrollShowcase3D onOpenInspector={openPiece} />
 
-      {/* Coupled 3D Viewer + Rental Booking Inspector Modal */}
-      <RentalInspectorModal
-        key={inspectedPiece?.id || 'closed'}
-        piece={inspectedPiece}
-        initialMode={mode}
-        eventDate={eventDate}
-        setEventDate={setEventDate}
-        rentalTier={rentalTier}
-        setRentalTier={setRentalTier}
-        onClose={() => setInspectedPiece(null)}
-        onSelectPiece={setInspectedPiece}
-        onAddToBag={handleAddToBag}
-      />
+          <CategoryStripAndEdits onApplyEditFilter={handleApplyEditFilter} />
+          <Highlights onOpen={openPiece} />
+          <RentalCatalog
+            sub={sub}
+            setSub={setSub}
+            onSelectCategory={(c) => {
+              setSelectedCategory(c);
+              setSub('All');
+            }}
+            items={filteredItems}
+            wishlistOnly={showWishlistOnly}
+            selectedRegion={selectedRegion}
+            setSelectedRegion={setSelectedRegion}
+            selectedOccasion={selectedOccasion}
+            setSelectedOccasion={setSelectedOccasion}
+            selectedCategory={selectedCategory}
+            eventDate={eventDate}
+            onOpenDateModal={() => setDateModalOpen(true)}
+            rentalTier={rentalTier}
+            setRentalTier={setRentalTier}
+            onlyAvailable={onlyAvailable}
+            setOnlyAvailable={setOnlyAvailable}
+            wishlist={wishlist}
+            onToggleWishlist={handleToggleWishlist}
+            onOpenInspector={openPiece}
+            onResetFilters={handleResetFilters}
+          />
+
+          <HeritageAndProcess
+            onFilterRegion={handleNavFilter}
+            onOpenConsultation={() => setConsultationOpen(true)}
+          />
+        </main>
+      )}
 
       {/* Luxury Rental Bag Drawer */}
       <RentalBagDrawer
         isOpen={bagOpen}
+        onBrowse={browse}
         items={bagItems}
         onClose={() => setBagOpen(false)}
         onRemoveItem={(idx) =>
@@ -242,7 +235,7 @@ export default function App() {
       <SearchOverlay
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
-        onSelectPiece={(piece) => setInspectedPiece(piece)}
+        onSelectPiece={(piece) => openPiece(piece)}
       />
     </div>
   );

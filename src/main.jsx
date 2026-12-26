@@ -8,6 +8,9 @@ import './campaign.css';
 import './house.css';
 import './shop.css';
 import App from './App.jsx';
+import Introduction from './components/Introduction';
+import './product.css';
+import './intro.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -15,9 +18,13 @@ createRoot(document.getElementById('root')).render(
       {location.pathname === '/admin' ? (
         <Admin />
       ) : (
-        <Shop>
-          <App />
-        </Shop>
+        <>
+          {' '}
+          <Introduction />
+          <Shop>
+            <App />
+          </Shop>
+        </>
       )}
     </MotionConfig>
   </StrictMode>,

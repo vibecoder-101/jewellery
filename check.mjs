@@ -178,6 +178,7 @@ try {
     };
     await p.goto(base);
     await p.waitForSelector('.campaign');
+    await p.waitForSelector('.house-intro', { state: 'hidden' });
     await p.waitForTimeout(950);
     await shot('home');
     await p.click('.gold-button');
@@ -187,6 +188,9 @@ try {
     assert.equal(await p.locator('.products article').count(), 1);
     await p.click('.products button:has-text("Buy")');
     await p.waitForSelector('.wa');
+    assert(new URL(p.url()).pathname.startsWith('/product/'));
+    assert.equal(await p.locator('main h1').innerText(), 'Test jewels');
+    assert.equal(await p.locator('.campaign,dialog[open]').count(), 0);
     assert.equal(await p.getAttribute('.photo-zoom img', 'src'), cover);
     assert.equal(await p.locator('.photo-strip button').count(), 2);
     await p.click('[aria-label="Show photo 2"]');
@@ -219,7 +223,7 @@ try {
     assert.equal(await p.getAttribute('.photo-zoom img', 'src'), cover);
     assert((await p.getAttribute('.wa', 'href')).includes('4512345678'));
     assert((await p.getAttribute('.wa', 'href')).includes('QA-1'));
-    await p.keyboard.press('Escape');
+    await p.goBack();
     await p.click('.under:has-text("Reset")');
     await p.locator('.products button:has-text("Rent")').first().click();
     await p.click('button:has-text("Complete set")');
@@ -228,22 +232,20 @@ try {
       addDays(today(), [390, 1440, 768, 320].indexOf(w) * 4 + 1),
     );
     await p.waitForSelector('.photo-zoom img');
-    assert.equal(await p.locator('.detail-panel canvas').count(), 0);
+    assert.equal(await p.locator('.piece-page canvas').count(), 0);
     await shot('detail');
     if (w === 1440) {
-      const photo = p.locator('.detail-panel .photo-zoom img');
+      const photo = p.locator('.piece-page .photo-zoom img');
       const before = await photo.boundingBox();
-      await p.hover('.detail-panel .photo-zoom');
+      await p.hover('.piece-page .photo-zoom');
       await p.mouse.wheel(0, 220);
-      await p.waitForFunction(
-        () => document.querySelector('.detail-panel .panel-body').scrollTop > 0,
-      );
+      await p.waitForFunction(() => window.scrollY > 0);
       await p.waitForTimeout(550);
       assert.equal(
         await photo.evaluate((img) => getComputedStyle(img).transform),
         'none',
       );
-      assert.deepEqual(await photo.boundingBox(), before);
+      assert.equal((await photo.boundingBox()).height, before.height);
       assert.equal(await p.locator('.photo-preview').count(), 0);
     }
     await p.click('button:has-text("Add rental to bag")');
@@ -256,6 +258,7 @@ try {
       await p.waitForSelector('h2:has-text("Order received")');
     }
     await p.keyboard.press('Escape');
+    await p.goBack();
     if (w === 390) {
       await p.selectOption('select[aria-label="All subcategories"]', 'QA');
       await p.click('.products button:has-text("Buy")');
@@ -278,8 +281,20 @@ try {
       await p.waitForSelector('.suite-2');
     }
     await p.goto(base + '/product/ab-02');
-    await p.waitForSelector('.detail-panel');
+    await p.waitForSelector('.piece-page');
     assert((await p.title()).includes('Meher'));
+    if (w === 1440) {
+      await p.click('[aria-label="Next piece"]');
+      await p.waitForURL('**/product/ab-03');
+      await p.click('.piece-matches a');
+      await p.waitForURL('**/product/ab-09');
+      await p.click('.piece-nav a[href="#catalog"]');
+      await p.waitForSelector('#catalog');
+      assert.equal(await p.locator('.house-intro').count(), 0);
+      await p.reload();
+      await p.waitForSelector('#catalog');
+      assert.equal(await p.locator('.house-intro').count(), 0);
+    }
     console.log('Customer flows passed', w);
     await p.close();
   }
