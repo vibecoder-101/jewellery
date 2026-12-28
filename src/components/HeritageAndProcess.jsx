@@ -1,7 +1,7 @@
+import Brand from './Brand';
 import { useShop } from '../useShop';
 import { StoreInfo } from './StoreInfo';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { LotusCrest } from './OrnamentMarks';
 
 const steps = [
   [
@@ -10,7 +10,7 @@ const steps = [
   ],
   [
     'Find your pieces',
-    'Zoom in to see the craftsmanship. Add matching pieces to your selection.',
+    'Open the gallery to compare the studio views with the original photographs. Add matching pieces to your selection.',
   ],
   [
     'Receive your jewellery',
@@ -22,84 +22,82 @@ const steps = [
   ],
 ];
 export default function HeritageAndProcess({
+  showModels,
+  footerOnly,
   onFilterRegion,
   onOpenConsultation,
 }) {
   const { settings } = useShop();
   function browse(region) {
     onFilterRegion(region);
-    requestAnimationFrame(() =>
-      document.getElementById('catalog').scrollIntoView(),
-    );
   }
   return (
     <>
-      <section id="heritage">
-        <img
-          loading="lazy"
-          src={settings.heritage}
-          alt="Gold jhumkas and layered jewellery worn with an ivory silk sari"
-        />
-        <div>
-          <div className="label">About us · Aabharana Closet</div>
-          <h2>
-            Jewellery with a sense <em>of place.</em>
-          </h2>
-          <p>{settings.about}</p>
-          <button onClick={() => browse('North & Deccan')}>
-            North & Deccan jadau <ArrowUpRight size={17} />
-          </button>
-          <button onClick={() => browse('South Heritage')}>
-            South Indian temple jewellery <ArrowUpRight size={17} />
-          </button>
-        </div>
-      </section>
-      <section id="process" className="page-block">
-        <div className="label">Renting with Aabharana Closet</div>
-        <h2>How it works</h2>
-        <ol>
-          {steps.map(([name, desc], i) => (
-            <li key={name}>
-              <span>0{i + 1}</span>
-              <h3>{name}</h3>
-              <p>{desc}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="styling">
-          <div>
-            <h3>Planning your wedding from abroad?</h3>
-            <p>
-              Bring your outfit ideas to a private video consultation with a
-              bridal stylist.
-            </p>
-          </div>
-          <button className="action" onClick={onOpenConsultation}>
-            Book private styling <ArrowRight size={18} />
-          </button>
-        </div>
-      </section>
-      <StoreInfo />
+      {!footerOnly && (
+        <>
+          <section id="heritage">
+            <img
+              loading="lazy"
+              src={settings.heritage}
+              alt="Gold-tone Nakshi necklace and green bead jhumkas"
+            />
+            <div>
+              <div className="label">About us · Aabharana Closet</div>
+              <h2>
+                Jewellery with a sense <em>of place.</em>
+              </h2>
+              <p>{settings.about}</p>
+              <button onClick={() => browse('jadavu')}>
+                Jadavu &amp; Kemp <ArrowUpRight size={17} />
+              </button>
+              <button onClick={() => browse('pearl')}>
+                Pearl Nakshi jewellery <ArrowUpRight size={17} />
+              </button>
+            </div>
+          </section>
+          <section id="process" className="page-block">
+            <div className="label">Renting with Aabharana Closet</div>
+            <h2>How it works</h2>
+            <ol>
+              {steps.map(([name, desc], i) => (
+                <li key={name}>
+                  <span>0{i + 1}</span>
+                  <h3>{name}</h3>
+                  <p>{desc}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="styling">
+              <div>
+                <h3>Planning your wedding from abroad?</h3>
+                <p>
+                  Bring your outfit ideas to a private video consultation with a
+                  bridal stylist.
+                </p>
+              </div>
+              <button className="action" onClick={onOpenConsultation}>
+                Book private styling <ArrowRight size={18} />
+              </button>
+            </div>
+          </section>
+          <StoreInfo />
+        </>
+      )}
       <footer>
         <div className="footer-grid">
-          <a className="wordmark" href="#top">
-            <LotusCrest className="crest" />
-            Aabharana Closet
-          </a>
+          <Brand footer />
           <div>
             <h4>Collections</h4>
-            <button onClick={() => browse('North & Deccan')}>
-              North & Deccan
+            <button onClick={() => browse('jadavu')}>Jadavu &amp; Kemp</button>
+            <button onClick={() => browse('pearl')}>Pearl Nakshi</button>
+            <button onClick={() => browse('victorian')}>
+              Victorian Nakshi
             </button>
-            <button onClick={() => browse('South Heritage')}>
-              South Heritage
-            </button>
-            <button onClick={() => browse('Contemporary')}>Contemporary</button>
           </div>
           <div>
             <h4>Client care</h4>
             <a href="#process">Rentals & returns</a>
-            <a href="#craft-flow">Pairings in 3D</a>
+            {showModels && <a href="#craft-flow">Pairings in 3D</a>}
             <button onClick={onOpenConsultation}>Private styling</button>
           </div>
           <div>
@@ -111,7 +109,8 @@ export default function HeritageAndProcess({
           </div>
         </div>
         <div className="colophon">
-          © 2026 Aabharana Closet <a href="#top">Back to top ↑</a>
+          © 2026 Aabharana Closet{' '}
+          <a href={footerOnly ? '/catalogue' : '#top'}>Back to top ↑</a>
         </div>
       </footer>
     </>

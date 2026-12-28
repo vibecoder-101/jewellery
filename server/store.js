@@ -1,10 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
-import samples from './samples.json' with { type: 'json' };
+import { catalogueUpdate } from './inventory.js';
 import {
   defaults,
   ensure,
   buildSnapshot,
-  validateAndBuildOrder,
+  prepareCheckout,
+  receipt,
+  updateOrder,
   validateProductPayload,
   validateSettingsPayload,
 } from './logic.js';
@@ -36,38 +38,40 @@ export function openStore(file) {
     }
   }
   atomic(() => {
-    if (!list('settings').length) {
-      put('settings', 'shop', defaults);
-      samples.forEach((p) => put('product', p.id, p));
+    if (!list('client-catalogue-v1').length) {
+      const { updated, retired, added } = catalogueUpdate(
+        list('settings')[0] || defaults,
+        list('product'),
+      );
+      put('settings', 'shop', updated);
+      for (const product of retired)
+        put('product', product.id, {
+          ...product,
+          active: false,
+          retired: true,
+        });
+      for (const product of added) put('product', product.id, product);
+      put('client-catalogue-v1', 'applied', true);
     }
   });
   function snapshot(admin = false) {
     const settings = list('settings')[0];
     const orders = list('order').reverse();
-    const products = list('product');
+    const products = list('product').filter((p) => !p.retired);
     return buildSnapshot(settings, products, orders, admin);
   }
   function create(body) {
     return atomic(() => {
-      const { products, settings } = snapshot(false);
-      const order = validateAndBuildOrder(body, products, settings);
-      put('order', order.id, order);
-      return { id: order.id };
+      const { order, replay } = prepareCheckout(body, snapshot(true));
+      if (!replay) put('order', order.id, order);
+      return receipt(order);
     });
   }
   function manage(action, b) {
     return atomic(() => {
       const { products, orders } = snapshot(true);
-      if (action === 'status') {
-        const order = orders.find((o) => o.id === b.id);
-        ensure(
-          order &&
-            ['pending', 'confirmed'].includes(order.status) &&
-            ['confirmed', 'completed', 'cancelled'].includes(b.status),
-          'This order cannot be changed.',
-          409,
-        );
-        order.status = b.status;
+      if (action === 'status' || action === 'payment') {
+        const order = updateOrder(orders, action, b);
         put('order', order.id, order);
       } else if (action === 'product') {
         const product = validateProductPayload(b, products);

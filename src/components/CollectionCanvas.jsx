@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import * as T from 'three';
 import { pairingScene } from './pairingScene';
-import { makePiece } from './pieces';
+import { makePiece, ready } from './pieces';
 
 import { studio } from './studio';
 import { makeTurn, turnRenderer } from './modelTurns';
 export default function CollectionCanvas(props) {
-  const [turns, useTurns] = useState(false);
+  const loaded = use(ready);
+  const [turns, setTurns] = useState(!loaded);
   return (
-    <Stage key={String(turns)} {...props} turns={turns} onFail={useTurns} />
+    <Stage key={String(turns)} {...props} turns={turns} onFail={setTurns} />
   );
 }
 function Stage({
@@ -45,7 +46,9 @@ function Stage({
     const scene = new T.Scene();
     const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 6000);
     camera.position.z = 3000;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
+    renderer.setPixelRatio(
+      Math.min(Math.max(window.devicePixelRatio, 1.2), 1.75),
+    );
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.78;
     if (!turns) scene.environment = studio();
@@ -86,8 +89,8 @@ function Stage({
       if (gallery) gallery.resize(width, height);
       else
         scale = Math.min(
-          (width * 0.86) / main.size.x,
-          (height * 0.81) / main.size.y,
+          (width * 0.94) / main.size.x,
+          (height * 0.94) / main.size.y,
         );
     }
     resize();

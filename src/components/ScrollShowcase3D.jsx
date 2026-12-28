@@ -102,13 +102,8 @@ export default function ScrollShowcase3D({ onOpenInspector }) {
     }
   }
   const { products } = useShop();
-  const JEWELLERY_CATALOG = Array.from({ length: 10 }, (_, i) =>
-    products.find((p) => p.id === 'ab-' + String(i + 1).padStart(2, '0')),
-  );
   const suite = suites[index];
-  const main = JEWELLERY_CATALOG[suite.main - 1],
-    pair = JEWELLERY_CATALOG[suite.pair - 1];
-
+  const main = products.find((p) => p.id === suite.main);
   return (
     <section
       ref={section}
@@ -149,22 +144,17 @@ export default function ScrollShowcase3D({ onOpenInspector }) {
           </h2>
         </div>
         <div className="pair-links">
-          {!main?.model && !pair?.model && <span>Design inspiration</span>}
-          {[main, pair].map(
-            (item, i) =>
-              item &&
-              item.model && (
-                <button key={item.id} onClick={() => onOpenInspector(item)}>
-                  {suite.labels[i]} <ArrowUpRight size={15} />
-                </button>
-              ),
+          {main?.model && (
+            <button onClick={() => onOpenInspector(main)}>
+              {main.name} <ArrowUpRight size={15} />
+            </button>
           )}
         </div>
         <div className="suite-nav">
           <span>
             <MoveHorizontal size={18} /> Drag to turn
           </span>
-          <a href="#catalog">
+          <a href="/catalogue">
             All jewellery <ArrowUpRight size={15} />
           </a>
         </div>

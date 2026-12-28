@@ -3,7 +3,8 @@ import { productPath } from './data/catalog';
 
 function current() {
   return {
-    path: location.pathname,
+    path: location.pathname.replace(/^\/catalogue\/$/, '/catalogue'),
+    category: new URLSearchParams(location.search).get('collection') || 'all',
     anchor: location.hash.slice(1),
     ...history.state,
   };
@@ -20,10 +21,15 @@ export default function useStoreNavigation(products) {
   function openPiece(item, mode) {
     navigate(productPath(item), mode);
   }
-  function browse() {
-    navigate('/#catalog');
+  function browse(category = 'all') {
+    navigate(
+      '/catalogue' +
+        (typeof category === 'string' && category !== 'all'
+          ? '?collection=' + encodeURIComponent(category)
+          : ''),
+    );
   }
-  function followLink(event) {
+  function followLink(event, resetCatalogue) {
     if (
       event.defaultPrevented ||
       event.metaKey ||
@@ -34,7 +40,10 @@ export default function useStoreNavigation(products) {
       return;
     const link = event.target.closest('a');
     const url = link?.getAttribute('href');
-    if (url?.startsWith('#') && piece) {
+    if (url === '#catalog' || url === '/catalogue') {
+      event.preventDefault();
+      resetCatalogue();
+    } else if (url?.startsWith('#') && page.path !== '/') {
       event.preventDefault();
       navigate('/' + url);
     } else if (url?.startsWith('/product/')) {
@@ -63,7 +72,9 @@ export default function useStoreNavigation(products) {
   useLayoutEffect(() => {
     document.title = piece
       ? piece.name + ' | Indian jewellery in Denmark | Aabharana Closet'
-      : 'Aabharana Closet | Indian Jewellery Rental & Sales in Denmark';
+      : page.path === '/catalogue'
+        ? 'Jewellery Catalogue | Aabharana Closet'
+        : 'Aabharana Closet | Indian Jewellery Rental & Sales in Denmark';
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) canonical.href = location.origin + page.path;
     const schema = document.querySelector('script[type="application/ld+json"]');
@@ -73,5 +84,13 @@ export default function useStoreNavigation(products) {
       ? piece.story.slice(0, 160)
       : 'Rent or buy Indian bridal jewellery in Denmark. Browse necklaces, jhumkas and complete wedding sets with one-day rentals and prices in DKK.';
   }, [piece, page.path]);
-  return { piece, mode: page.mode || 'rent', openPiece, followLink, browse };
+  return {
+    catalogue: page.path === '/catalogue',
+    category: page.category,
+    piece,
+    mode: page.mode || 'rent',
+    openPiece,
+    followLink,
+    browse,
+  };
 }

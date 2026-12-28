@@ -15,6 +15,6 @@
     { "source": "/robots.txt", "destination": "/api/index?__route=/robots.txt" },
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/admin/(.*)", "destination": "/index.html" },
-    { "source": "/((?!api/|assets/|images/|turns/|favicon\\.svg|icons\\.svg).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|brand/|images/|turns/).*)", "destination": "/index.html" }
   ]
 }

@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --paper: #fbf9f5;
   --ink: #291f1e;
   --wine: #561321;
@@ -114,19 +114,6 @@ svg.lucide {
   right: -1px;
   top: 1px;
   border-radius: 50%;
-}
-.wordmark {
-  text-align: center;
-  font: 400 28px/1.1 var(--font-serif);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  text-indent: 0.14em;
-  color: var(--wine);
-}
-.crest {
-  width: 49px;
-  margin: 0 auto 3px;
-  color: #9c703c;
 }
 .mast .compact {
   display: none;
@@ -372,12 +359,6 @@ svg.lucide {
   .mast.solid {
     height: var(--head);
   }
-  .wordmark {
-    font-size: clamp(16px, 4.7vw, 24px);
-  }
-  .crest {
-    width: 36px;
-  }
   .mast nav,
   .mast nav:last-of-type {
     gap: 14px;
@@ -547,8 +528,8 @@ svg.lucide {
 .editorial-photo {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 1.1;
-  background: #ede8e0;
+  aspect-ratio: 4 / 5;
+  background: #160c08;
 }
 .editorial-photo img {
   width: 100%;
@@ -556,8 +537,11 @@ svg.lucide {
   object-fit: cover;
   transition: transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-button:hover > .editorial-photo img {
-  transform: scale(1.045);
+.edit-rail .editorial-photo img {
+  object-fit: contain;
+}
+.edit-rail button:hover h3 {
+  color: var(--wine);
 }
 .edit-rail h3 {
   margin: 20px 0 8px;
@@ -775,14 +759,6 @@ footer {
   padding: 70px var(--pad) 26px;
   font-size: 14px;
 }
-footer .wordmark {
-  color: inherit;
-  justify-self: start;
-  align-self: start;
-}
-footer .crest {
-  color: #e5c78c;
-}
 footer h4 {
   font-size: 11px;
   letter-spacing: 0.16em;
@@ -861,7 +837,7 @@ footer a:hover {
     height: 36px;
   }
   .edit-rail {
-    grid-auto-columns: 83%;
+    grid-auto-columns: 100%;
     gap: 16px;
   }
   .edit-rail h3 {

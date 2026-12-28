@@ -17,16 +17,16 @@ const stories = [
     'Rent or buy Indian jewellery in Denmark, from individual pieces to complete bridal sets.',
   ],
   [
-    'The Deccan Collection',
-    'Uncut polki,',
-    'emerald drops.',
-    'A collar of uncut diamonds and emerald drops, inspired by the courts of Hyderabad.',
+    'The Nakshi collection',
+    'Carved gold,',
+    'green drops.',
+    'Two rows of sculpted links meet in a temple pendant, finished with a fringe of green beads.',
   ],
   [
-    'South Indian Heritage',
-    'Temple gold,',
-    'woven in silk.',
-    'Pair the Lakshmi coin necklace with a silk sari for a traditional wedding ceremony.',
+    'Antique matt collection',
+    'Two lengths,',
+    'one set.',
+    'Layer the short necklace and long haram with their matching gold-tone jhumkas.',
   ],
 ];
 
@@ -34,6 +34,7 @@ export default function HeroSection({
   heroPiece,
   heroImage,
   slidesEnabled,
+  showModels,
   activeSlideIndex: index,
   onSelectHeroSlide,
   onOpenInspector,
@@ -79,10 +80,14 @@ export default function HeroSection({
           ) : (
             <motion.img
               key={index}
-              className="portrait"
+              className={
+                heroImage === '/images/kempu-banner.webp'
+                  ? 'portrait house-portrait'
+                  : 'portrait'
+              }
               fetchPriority="high"
               src={heroImage}
-              alt="Model in garnet silk wearing a polki choker with emerald drops and pearl chandbalis"
+              alt="Jadavu Kempu layered necklaces with matching earrings"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -132,14 +137,16 @@ export default function HeroSection({
         </div>
         <a
           className="scroll-cue"
-          href="#craft-flow"
+          href={showModels ? '#craft-flow' : '#edits'}
           aria-label="Scroll to discover"
         >
           <ArrowDown size={18} />
         </a>
-        <a href="#craft-flow" className="experience">
-          <Rotate3D size={22} /> Explore in 3D
-        </a>
+        {showModels && (
+          <a href="#craft-flow" className="experience">
+            <Rotate3D size={22} /> Explore in 3D
+          </a>
+        )}
       </div>
     </section>
   );

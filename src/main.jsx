@@ -19,7 +19,6 @@ createRoot(document.getElementById('root')).render(
         <Admin />
       ) : (
         <>
-          {' '}
           <Introduction />
           <Shop>
             <App />

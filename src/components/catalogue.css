@@ -1,0 +1,223 @@
+.catalogue-page {
+  padding-top: var(--head);
+}
+.catalogue-page #catalog {
+  padding-top: clamp(32px, 4vw, 70px);
+  border-top: 0;
+}
+.catalogue-page .section-heading {
+  margin-bottom: 15px;
+}
+.catalogue-page h1 {
+  font-weight: 400;
+  font-size: clamp(36px, 4.5vw, 80px);
+  line-height: 1.12;
+  letter-spacing: -0.05em;
+}
+.catalogue-page h1 em {
+  color: var(--wine);
+}
+.catalogue-page .category-nav {
+  position: relative;
+  gap: clamp(14px, 2vw, 40px);
+  margin-top: 14px;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.catalogue-page .category-nav button {
+  font-size: clamp(13px, 1vw, 16px);
+  padding: 13px 0;
+}
+.catalogue-page .sort-row {
+  margin: 18px 0 26px;
+}
+.catalogue-page .products {
+  row-gap: 42px;
+}
+.catalogue-page .product .editorial-photo {
+  background: #180e0b;
+}
+.catalogue-page .product img {
+  object-fit: contain;
+}
+.catalogue-page .products article {
+  display: flex;
+  flex-direction: column;
+}
+.catalogue-page .product {
+  flex: 1;
+}
+.catalogue-page .product-type {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  color: #855c3f;
+  text-transform: uppercase;
+}
+.catalogue-page .products .modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+  margin-top: 5px;
+}
+.catalogue-page .products .modes button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  justify-content: center;
+  align-items: center;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  color: var(--muted);
+  min-height: 34px;
+  padding: 2px 6px;
+}
+.catalogue-page .products .modes button + button {
+  border-left: 1px solid var(--line);
+}
+.catalogue-page .products .modes strong {
+  font-weight: 500;
+  color: var(--wine);
+  white-space: nowrap;
+}
+.catalogue-page .products .modes button:hover {
+  background: #f1e6db;
+}
+.catalogue-page .save {
+  width: 34px;
+  height: 34px;
+  right: 9px;
+  top: 9px;
+  background: #21110bc9;
+  border: 1px solid #fff6;
+  color: white;
+}
+.catalogue-page .save[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--wine);
+}
+.catalogue-link {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 70px;
+  padding: 16px 28px;
+  background: var(--wine);
+  color: white;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.photo-source {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  line-height: 1.2;
+}
+@media (max-width: 900px) {
+  .catalogue-page .products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 15px;
+  }
+  .catalogue-page .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .catalogue-page .category-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: thin;
+    gap: 21px;
+    scrollbar-color: #c9b19c transparent;
+  }
+  .catalogue-page .sort-row {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .catalogue-page .sort-row label {
+    font-size: 13px;
+  }
+}
+@media (max-width: 580px) {
+  .catalogue-page .product h3 {
+    font-size: 19px;
+    line-height: 1.18;
+  }
+  .catalogue-page .product-type {
+    font-size: 10px;
+    margin-top: 12px;
+    letter-spacing: 0.045em;
+  }
+  .catalogue-page .product-type span {
+    display: none;
+  }
+  .catalogue-page .products .modes button {
+    font-size: 12px;
+    flex-direction: column;
+  }
+  .catalogue-page .products .modes strong {
+    font-size: 11px;
+  }
+  .catalogue-page .products .modes {
+    padding: 5px 0;
+  }
+  .catalogue-page .save {
+    width: 30px;
+    height: 30px;
+    top: 5px;
+    right: 5px;
+  }
+  .catalogue-page .save svg {
+    width: 16px;
+  }
+  .catalogue-page .reserved {
+    top: 6px;
+    left: 5px;
+    font-size: 10px;
+  }
+  .catalogue-page .sort-row {
+    margin: 12px 0 19px;
+  }
+}
+
+.campaign-art img.house-portrait {
+  object-position: 78% center;
+  animation: none;
+}
+@media (max-width: 760px) {
+  .campaign-art img.house-portrait {
+    object-position: 85% center;
+  }
+}
+
+@media (min-width: 761px) and (max-aspect-ratio: 3/2) {
+  .campaign-art:has(.house-portrait) {
+    background: #210308;
+  }
+  .campaign-art:has(.house-portrait)::before {
+    content: '';
+    position: absolute;
+    inset: -12%;
+    background: url('/images/kempu-banner.webp') center / cover;
+    filter: blur(48px) brightness(0.6);
+  }
+  .campaign-art img.house-portrait {
+    position: absolute;
+    top: 50%;
+    right: -5vw;
+    transform: translateY(-50%);
+    max-width: none;
+    width: 118vw;
+    height: auto;
+    mask-image: linear-gradient(transparent, #000 7% 93%, transparent);
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .campaign .kicker {
+    font-size: 9px;
+    letter-spacing: 0.13em;
+  }
+}

@@ -1,3 +1,5 @@
+import { useShop } from '../useShop';
+import Brand from './Brand';
 import { useEffect, useState } from 'react';
 import {
   CalendarDays,
@@ -8,10 +10,10 @@ import {
   ShoppingBag,
   X,
 } from 'lucide-react';
-import { LotusCrest } from './OrnamentMarks';
 import { formatShortDate } from '../data/catalog';
 
 export default function Navbar({
+  showModels,
   eventDate,
   onOpenDateModal,
   onOpenConsultation,
@@ -21,6 +23,7 @@ export default function Navbar({
   bagCount,
   wishlistCount,
 }) {
+  const { products } = useShop();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -66,8 +69,8 @@ export default function Navbar({
             </span>
             <span className="compact">{open ? <X /> : <Menu />}</span>
           </button>
-          <a className="wide" href="#edits">
-            Collections
+          <a className="wide" href="/catalogue">
+            Catalogue
           </a>
           <a className="wide" href="#process">
             How it works
@@ -80,10 +83,7 @@ export default function Navbar({
             <Search />
           </button>
         </nav>
-        <a href="#top" className="wordmark">
-          <LotusCrest className="crest" />
-          Aabharana Closet
-        </a>
+        <Brand />
         <nav>
           <button className="wide date" onClick={onOpenDateModal}>
             <CalendarDays size={18} />{' '}
@@ -114,21 +114,21 @@ export default function Navbar({
         </nav>
         {open && (
           <div className="house-menu">
-            <button onClick={() => browse('all')}>All jewellery</button>
-            {['North & Deccan', 'South Heritage', 'Contemporary'].map(
-              (region) => (
-                <button key={region} onClick={() => browse(region)}>
-                  {region}
-                </button>
-              ),
-            )}
+            <a href="/catalogue">Catalogue</a>
+            <button onClick={() => browse('combos')}>Combo sets</button>
+            <button onClick={() => browse('jadavu')}>Jadavu &amp; Kemp</button>
+            <button onClick={() => browse('kasu')}>Kasu &amp; replicas</button>
             <hr />
             <a href="#new-arrivals">New arrivals</a>
-            <a href="#bestsellers">Bestsellers</a>
+            <a href="#bestsellers">
+              {products.some((p) => p.bestseller)
+                ? 'Bestsellers'
+                : 'In the spotlight'}
+            </a>
             <a href="#reviews">Customer reviews</a>
             <a href="#contact">Contact us</a>
             <a href="#terms">Terms & conditions</a>
-            <a href="#craft-flow">Explore in 3D</a>
+            {showModels && <a href="#craft-flow">Explore in 3D</a>}
             <a href="#edits">Collections</a>
             <a href="#heritage">About us</a>
             <a href="#process">How it works</a>

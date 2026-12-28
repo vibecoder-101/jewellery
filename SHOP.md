@@ -12,9 +12,21 @@ Open [the shop](http://localhost:5180/) or [the dashboard](http://localhost:5180
 
 Each SKU represents one physical piece. The selected date is the first day of wear. A one-day rental reserves that day and the following return day. The calendar uses Copenhagen dates.
 
+## Recording payments and returns
+
+In **Bookings & sales**, search by reference, customer, contact or piece. The totals cover all orders in the current shop mode. The list refreshes every 15 seconds while the tab is visible. Older orders without a payment history appear unpaid until reconciled.
+
+- Use **Record payment** after receiving the full amount, including any rental deposit. Confirming a booking changes its fulfilment status independently.
+- After the rental comes back, mark it complete. Once you have returned the deposit, choose **Record deposit return**.
+- If a paid booking is cancelled, refund the customer externally, then choose **Record full refund**. Use **Refund or deposit due** to find outstanding returns. Payment history uses Copenhagen time.
+
+These entries track money exchanged outside the site. The shop has no payment provider connected and does not collect card details or move funds. Partial payments and deductions are unsupported. The server calculates DKK totals in øre and returns the same receipt for an identical retry with the same checkout request ID.
+
 ## Local development
 
 Use a recent Node.js with built-in node:sqlite (tested with Node 26), then run `npm ci` and `npm run dev -- --port 5180`. Run `npm run lint` and `npm test` with Chrome installed. Tests use an isolated temporary database and port 4192.
+
+For a second backend check, run `npm run test:postgres` with Chrome and local PostgreSQL tools installed. Set `PG_BIN` to the folder containing `initdb` and `pg_ctl` if needed. Windows defaults to `C:/Program Files/PostgreSQL/18/bin`. The test runs the Vercel handler locally on port 4194 with a disposable database and an isolated admin key. It covers mobile checkout, payment, cancellation and refund. It skips hosted file uploads.
 
 The site supports two deployment modes:
 

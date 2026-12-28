@@ -4,9 +4,9 @@ import HouseDialog, { RentalDates } from './HouseDialog';
 import { Search, ArrowRight } from 'lucide-react';
 import {
   today,
+  cardPhoto,
   whatsapp,
   checkPieceAvailability,
-  formatDKK,
 } from '../data/catalog';
 
 export function EventDateModal({ isOpen, onClose, ...dates }) {
@@ -133,7 +133,17 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
   const { products: JEWELLERY_CATALOG } = useShop();
   if (!isOpen) return null;
   const results = JEWELLERY_CATALOG.filter((p) =>
-    [p.name, p.craft, p.region, p.category, p.origin, ...p.occasion]
+    [
+      p.name,
+      p.sku,
+      p.story,
+      p.craft,
+      p.region,
+      p.category,
+      p.subcategory,
+      p.origin,
+      ...p.occasion,
+    ]
       .join(' ')
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
@@ -150,7 +160,7 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
           aria-label="Search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Try polki, jhumkas or sangeet"
+          placeholder="Try Nakshi, kasu or short haram"
         />
       </label>
       <p className="note" aria-live="polite">
@@ -169,12 +179,10 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
             onSelectPiece(p);
           }}
         >
-          <img src={p.image} alt="" />
+          <img src={cardPhoto(p.image)} alt="" />
           <span>
             {p.name}
-            <small>
-              {formatDKK(p.rates[1])} / day · Buy {formatDKK(p.sale)}
-            </small>
+            <small>{p.craft}</small>
           </span>
           <ArrowRight size={17} />
         </button>

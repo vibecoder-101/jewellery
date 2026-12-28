@@ -1,4 +1,6 @@
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { suites } from '../src/components/pairings.js';
+import { settlement, orderAmounts } from '../src/data/settlement.js';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   today,
   quote,
@@ -22,8 +24,8 @@ export const defaults = {
     'Contact us with your order reference as soon as plans change. We will confirm cancellation and any applicable refund in writing.',
   returns:
     'Return rented pieces with their accessories on the date shown in your booking. For a purchase return, contact us with your order reference for return instructions.',
-  hero: '/images/campaign-wine.png',
-  heritage: '/images/hero-editorial.jpg',
+  hero: '/images/kempu-banner.webp',
+  heritage: '/images/studio-36.webp',
 };
 
 export const imageTypes = {
@@ -129,13 +131,36 @@ export function escapeHtml(s) {
     .replaceAll('"', '&quot;');
 }
 
+// Existing databases may have older model flags. Match the actual catalogue
+// reference, and offer the new portrait once unless a gallery was edited.
+const portraits = {
+  'ac-nakshi': 36,
+  'ac-antique': 10,
+  'ac-matt': 35,
+  'ac-kasu-flower': 11,
+  'ac-peacock-long': 30,
+};
+function gallery(p) {
+  const photos = p.photos ?? [p.image, p.model && p.backImage].filter(Boolean);
+  const n = portraits[p.id];
+  if (p.editorialReviewed || !n || p.image !== '/images/studio-' + n + '.webp')
+    return photos;
+  const portrait = '/images/worn-' + n + '.webp';
+  return photos.includes(portrait)
+    ? photos
+    : [photos[0], portrait, ...photos.slice(1)];
+}
 export function buildSnapshot(settings, rawProducts, rawOrders, admin = false) {
   const orders = rawOrders
     .filter((order) => (order.demo ?? true) === settings.demo)
     .slice();
   const products = rawProducts.map((p) => ({
     ...p,
-    photos: p.photos ?? [p.image, p.model && p.backImage].filter(Boolean),
+    model: suites.some(
+      (s) =>
+        s.main === p.id && p.image === '/images/studio-' + s.photo + '.webp',
+    ),
+    photos: gallery(p),
     bookedRanges: [],
   }));
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -157,6 +182,82 @@ export function buildSnapshot(settings, rawProducts, rawOrders, admin = false) {
   };
 }
 
+// Check retries inside the inventory transaction, before checking availability.
+export function prepareCheckout(body, snapshot) {
+  const { requestId } = body;
+  let fingerprint;
+  if (requestId !== undefined) {
+    ensure(
+      typeof requestId === 'string' &&
+        /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestId),
+      'Invalid checkout reference.',
+    );
+    ensure(
+      body.demo === snapshot.settings.demo,
+      'Shop mode changed. Refresh and check your order.',
+      409,
+    );
+    fingerprint = createHash('sha256')
+      .update(JSON.stringify(body))
+      .digest('hex');
+    const previous = snapshot.orders.find((o) => o.requestId === requestId);
+    if (previous) {
+      ensure(
+        previous.fingerprint === fingerprint && previous.status !== 'cancelled',
+        'Checkout reference already used. Review the order before retrying.',
+        409,
+      );
+      return { order: previous, replay: true };
+    }
+  }
+  const order = validateAndBuildOrder(
+    body,
+    snapshot.products.filter((p) => p.active),
+    snapshot.settings,
+  );
+  return {
+    order: { ...order, requestId, fingerprint, payments: [] },
+    replay: false,
+  };
+}
+export function receipt(order) {
+  return { id: order.id, ...orderAmounts(order.items) };
+}
+export function updateOrder(orders, action, body) {
+  const order = orders.find((o) => o.id === body.id);
+  ensure(order, 'Order not found in this shop mode.', 409);
+  if (action === 'status') {
+    ensure(
+      ['pending', 'confirmed'].includes(order.status) &&
+        ['confirmed', 'completed', 'cancelled'].includes(body.status) &&
+        order.status !== body.status,
+      'This order cannot be changed.',
+      409,
+    );
+    order.status = body.status;
+  } else {
+    const summary = settlement(order);
+    ensure(
+      action === 'payment' &&
+        summary.action &&
+        body.type === summary.action &&
+        body.amount === summary.amount &&
+        body.currency === summary.currency,
+      'Payment details changed. Refresh the order.',
+      409,
+    );
+    const entry = {
+      type: summary.action,
+      amount: summary.amount,
+      currency: summary.currency,
+      method: 'manual',
+      recordedAt: new Date().toISOString(),
+    };
+    order.payments = [...(order.payments || []), entry];
+  }
+  return order;
+}
+
 export function validateAndBuildOrder(body, products, settings) {
   const customer = text(body.customer, 100);
   const contact = text(body.contact, 150);
@@ -166,7 +267,9 @@ export function validateAndBuildOrder(body, products, settings) {
     'Enter a phone number or email.',
   );
   ensure(
-    Array.isArray(body.items) && body.items.length > 0 && body.items.length <= 30,
+    Array.isArray(body.items) &&
+      body.items.length > 0 &&
+      body.items.length <= 30,
     'Check the bag contents.',
   );
   ensure(
@@ -276,6 +379,7 @@ export function validateProductPayload(b, products) {
     occasion: b.occasion.map((o) => text(o, 60)),
     weightGrams: money(b.weightGrams),
     image: photos[0],
+    editorialReviewed: true,
     photos,
     model: !!old?.model && old.image === photos[0],
     rates,

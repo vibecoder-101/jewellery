@@ -1,3 +1,4 @@
+import { checkPayments } from './tests/payments.mjs';
 import { preview } from 'vite';
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -30,9 +31,57 @@ try {
     });
   const { products } = await (await api('shop')).json();
   assert.equal((await api('admin')).status, 401);
-  assert.equal(products.length, 10);
+  assert.equal(products.length, 15);
+  const media = new Set(products.flatMap((p) => p.photos));
+  assert.equal(
+    [...media].filter((path) => path.startsWith('/images/detail-')).length,
+    34,
+  );
+  assert.equal(
+    [...media].filter((path) => path.startsWith('/images/studio-')).length,
+    20,
+  );
+  for (const url of media) assert(fs.existsSync('dist' + url), url);
+  assert.equal(
+    [...media].filter((url) => url.startsWith('/images/worn-')).length,
+    5,
+  );
+  assert(!fs.existsSync('dist/Images_from_client'));
+  assert.equal(products.filter((p) => p.model).length, 3);
+  assert(products.every((p) => p.image.startsWith('/images/studio-')));
+  const catalogue = await b.newPage({ viewport: { width: 390, height: 844 } });
+  await catalogue.goto(base + '/catalogue?collection=combos');
+  await catalogue.waitForSelector('.products article');
+  assert.equal(await catalogue.locator('.products article').count(), 6);
+  await catalogue
+    .locator('.products article')
+    .first()
+    .getByText('Rent', { exact: false })
+    .click();
+  await catalogue.waitForSelector('.piece-page');
+  assert.equal(
+    await catalogue
+      .locator('.piece-options button[aria-pressed=true]')
+      .innerText(),
+    'Complete set',
+  );
+  assert.equal(await catalogue.locator('.set-items img').count(), 2);
+  assert.equal(
+    await catalogue.getAttribute('.photo-zoom img', 'src'),
+    '/images/studio-24.webp',
+  );
+  await catalogue.goBack();
+  await catalogue
+    .locator('.category-nav')
+    .getByRole('button', { name: 'Pearl Nakshi', exact: true })
+    .click();
+  assert.equal(await catalogue.locator('.products article').count(), 2);
+  await catalogue.reload();
+  await catalogue.waitForSelector('.products article');
+  assert.equal(await catalogue.locator('.products article').count(), 2);
+  await catalogue.close();
   const date = addDays(today(), 30);
-  const item = quote(products, 'ab-02', true, 'rent', date, 1);
+  const item = quote(products, 'ac-pearl-long', true, 'rent', date, 1);
   const order = (items) =>
     api('orders', {
       demo: true,
@@ -45,13 +94,14 @@ try {
   const ref = await res.find((r) => r.ok).json();
   for (const mode of ['rent', 'buy'])
     assert.equal(
-      (await order([quote(products, 'ab-10', false, mode, date, 1)])).status,
+      (await order([quote(products, 'ac-pearl-short', false, mode, date, 1)]))
+        .status,
       409,
     );
   assert.equal(
     (
       await order([
-        quote(products, 'ab-10', false, 'rent', addDays(date, 1), 1),
+        quote(products, 'ac-pearl-short', false, 'rent', addDays(date, 1), 1),
       ])
     ).status,
     409,
@@ -70,7 +120,7 @@ try {
   );
   assert(
     (await (await fetch(base + '/sitemap.xml')).text()).includes(
-      '/product/ab-01',
+      '/product/ac-mint',
     ),
   );
   const { settings } = await (await api('shop')).json();
@@ -92,7 +142,7 @@ try {
   );
   assert.equal((await order([item])).status, 409);
   assert(
-    (await (await fetch(base + '/product/ab-02')).text()).includes(
+    (await (await fetch(base + '/product/ac-pearl-long')).text()).includes(
       'application/ld+json',
     ),
   );
@@ -108,6 +158,7 @@ try {
     200,
   );
   await switchMode(true);
+  await checkPayments(api);
   console.log('API passed');
   async function page(width, height) {
     const p = await b.newPage({
@@ -133,9 +184,9 @@ try {
   await a.locator('dialog').getByLabel('Product name').fill('Test jewels');
   await a.locator('dialog').getByLabel('SKU').fill('QA-1');
   await a.setInputFiles('input[type=file]', [
-    'public/images/nizami-choker.jpg',
-    'public/images/temple-jhumkas.jpg',
-    'public/images/hero-editorial.jpg',
+    'public/images/studio-1.webp',
+    'public/images/studio-6.webp',
+    'public/images/studio-16.webp',
   ]);
   await a.waitForSelector('.photo-list img >> nth=2');
   await a.click('button[aria-label="Remove photo 3"]');
@@ -178,9 +229,58 @@ try {
     };
     await p.goto(base);
     await p.waitForSelector('.campaign');
+    await p.waitForSelector('.house-intro.ready');
+    assert.equal(
+      await p.getAttribute('.intro-logo', 'src'),
+      '/brand/aabharana-seal.png',
+    );
+    if (w === 390) await p.waitForSelector('.house-intro.depart');
+    else await p.keyboard.press('Escape');
     await p.waitForSelector('.house-intro', { state: 'hidden' });
+    assert.equal(await p.locator('.mast .brand-home img').isVisible(), true);
     await p.waitForTimeout(950);
     await shot('home');
+    assert(!/DKK/.test(await p.locator('main').innerText()));
+    assert(
+      await p
+        .locator('.edit-rail img')
+        .evaluateAll(
+          (images) =>
+            images.length > 0 &&
+            images.every(
+              (img) => getComputedStyle(img).objectFit === 'contain',
+            ),
+        ),
+    );
+    assert.equal(await p.locator('.arrival-rail a').count(), 3);
+    assert.equal(
+      await p.getAttribute('.feature-detail', 'href'),
+      '/product/ac-nakshi',
+    );
+    assert.equal(
+      await p.getAttribute('.feature-portrait img', 'src'),
+      '/images/worn-36.webp',
+    );
+    if (w === 390) {
+      await p.click('[aria-label="Next arrival"]');
+      await p.waitForFunction(
+        () => document.querySelector('.arrival-rail').scrollLeft > 100,
+      );
+      await p.click('[aria-label="Next featured piece"]');
+      assert.equal(
+        await p.getAttribute('.feature-portrait', 'href'),
+        '/product/ac-antique',
+      );
+      await p.click('.feature-detail');
+      await p.waitForSelector('.photo-strip');
+      await p.click('[aria-label="Show photo 2"]');
+      assert.equal(
+        await p.getAttribute('.photo-zoom img', 'src'),
+        '/images/worn-10.webp',
+      );
+      await p.goBack();
+      await p.waitForSelector('.campaign');
+    }
     await p.click('.gold-button');
     await p.waitForTimeout(1400);
     await shot('catalog');
@@ -275,20 +375,24 @@ try {
       await p.keyboard.press('Escape');
     }
     if (w === 1440) {
+      await p.goto(base);
       await p.click('.experience');
       await p.waitForSelector('.suite canvas');
       await p.locator('.suite-rail button').nth(2).click();
       await p.waitForSelector('.suite-2');
+      await p.click('.pair-links button');
+      await p.waitForURL('**/product/ac-matt');
+      assert.equal(await p.locator('.piece-page canvas').count(), 0);
     }
-    await p.goto(base + '/product/ab-02');
+    await p.goto(base + '/product/ac-pearl-long');
     await p.waitForSelector('.piece-page');
-    assert((await p.title()).includes('Meher'));
+    assert((await p.title()).includes('Pearl Nakshi'));
     if (w === 1440) {
       await p.click('[aria-label="Next piece"]');
-      await p.waitForURL('**/product/ab-03');
+      await p.waitForURL('**/product/ac-pearl-short');
       await p.click('.piece-matches a');
-      await p.waitForURL('**/product/ab-09');
-      await p.click('.piece-nav a[href="#catalog"]');
+      await p.waitForURL('**/product/ac-pearl-long');
+      await p.click('.piece-nav a[href="/catalogue"]');
       await p.waitForSelector('#catalog');
       assert.equal(await p.locator('.house-intro').count(), 0);
       await p.reload();
@@ -298,6 +402,34 @@ try {
     console.log('Customer flows passed', w);
     await p.close();
   }
+  const admin = await page(1280, 800);
+  await admin.goto(base + '/admin');
+  await admin.fill('input[type=password]', key);
+  await admin.click('button:has-text("Sign in")');
+  await admin.click('button:has-text("Bookings & sales")');
+  await admin.fill('input[aria-label="Search orders"]', 'Sample customer');
+  await admin.waitForSelector('.adm-order:has-text("Sample customer")');
+  assert.equal(await admin.locator('.adm-order').count(), 1);
+  admin.on('dialog', (dialog) => dialog.accept());
+  await admin.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await admin.waitForSelector('.adm-order .is-confirmed');
+  await admin.click('button:has-text("Record payment")');
+  await admin.waitForSelector('.adm-payment strong:has-text("Paid")');
+  await admin.getByRole('button', { name: 'Complete', exact: true }).click();
+  await admin.waitForSelector('button:has-text("Record deposit return")');
+  await admin.selectOption('[aria-label="Payment filter"]', 'refund');
+  await admin.click('button:has-text("Record deposit return")');
+  await admin.waitForSelector('.adm-empty');
+  await admin.selectOption('[aria-label="Payment filter"]', 'all');
+  await admin.waitForSelector(
+    '.adm-payment strong:has-text("Deposit returned")',
+  );
+  await admin.click('.adm-payment summary');
+  assert.equal(await admin.locator('.adm-payment time').count(), 2);
+  await admin.close();
+  console.log(
+    'Admin rental, confirmation, receipt, return and deposit history passed',
+  );
   assert.deepEqual(errors, []);
 } finally {
   await b.close();

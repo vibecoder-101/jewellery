@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Original client media stays local. Publish the optimised catalogue only.
+/public/Images_from_client/

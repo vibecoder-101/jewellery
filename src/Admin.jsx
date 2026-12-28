@@ -1,4 +1,6 @@
-import { useState, useMemo } from 'react';
+import { settlement } from './data/settlement';
+import OrderPayment from './components/OrderPayment';
+import { useState, useMemo, useEffect } from 'react';
 import {
   LayoutDashboard,
   Gem,
@@ -98,6 +100,40 @@ export default function Admin() {
   const [catFilter, setCatFilter] = useState('all');
   const [prodStatus, setProdStatus] = useState('all');
   const [orderFilter, setOrderFilter] = useState('all');
+
+  const [orderQuery, setOrderQuery] = useState('');
+  const [balanceFilter, setBalanceFilter] = useState('all');
+  // Keep incoming bookings visible without interrupting product edits or a save.
+  useEffect(() => {
+    if (
+      !store ||
+      busy ||
+      draft ||
+      !['Overview', 'Bookings & sales'].includes(tab)
+    )
+      return;
+    let active = true;
+    let timer = setTimeout(async function poll() {
+      if (!active) return;
+      try {
+        if (!document.hidden) {
+          const updated = await request('admin', null, key.trim());
+          if (active) load(updated);
+        }
+      } catch {
+        if (active) {
+          notify('Could not refresh orders. Check your connection.');
+          setIsError(true);
+        }
+      } finally {
+        if (active) timer = setTimeout(poll, 15000);
+      }
+    }, 15000);
+    return () => {
+      clearTimeout(timer);
+      active = false;
+    };
+  }, [store, busy, draft, tab, key]);
 
   function setStatus(text, error = false) {
     notify(text);
@@ -226,16 +262,30 @@ export default function Admin() {
     const activeProducts = store.products.filter((p) => p.active).length;
     const hiddenProducts = store.products.length - activeProducts;
     const bestsellers = store.products.filter((p) => p.bestseller).length;
-    const pendingOrders = store.orders.filter((o) => o.status === 'pending').length;
-    const confirmedOrders = store.orders.filter((o) => o.status === 'confirmed').length;
-    const completedOrders = store.orders.filter((o) => o.status === 'completed').length;
+    const pendingOrders = store.orders.filter(
+      (o) => o.status === 'pending',
+    ).length;
+    const confirmedOrders = store.orders.filter(
+      (o) => o.status === 'confirmed',
+    ).length;
+    const completedOrders = store.orders.filter(
+      (o) => o.status === 'completed',
+    ).length;
     const revenue = store.orders
       .filter((o) => o.status === 'confirmed' || o.status === 'completed')
       .reduce(
         (sum, o) => sum + o.items.reduce((s, line) => s + line.fee, 0),
         0,
       );
+    const balances = store.orders.map(settlement);
+    const deposits = balances.reduce((sum, b) => sum + b.held, 0);
+    const refunds = balances.filter(
+      (b) => b.action === 'refund' || b.action === 'deposit',
+    );
     return {
+      deposits,
+      refunds,
+      unpaid: balances.filter((b) => b.action === 'received').length,
       totalProducts: store.products.length,
       activeProducts,
       hiddenProducts,
@@ -267,9 +317,22 @@ export default function Admin() {
 
   const filteredOrders = useMemo(() => {
     if (!store) return [];
-    if (orderFilter === 'all') return store.orders;
-    return store.orders.filter((o) => o.status === orderFilter);
-  }, [store, orderFilter]);
+    const q = orderQuery.trim().toLowerCase();
+    return store.orders.filter((o) => {
+      if (orderFilter !== 'all' && o.status !== orderFilter) return false;
+      const { held, action } = settlement(o);
+      if (balanceFilter === 'unpaid' && action !== 'received') return false;
+      if (balanceFilter === 'held' && !held) return false;
+      if (balanceFilter === 'refund' && !['deposit', 'refund'].includes(action))
+        return false;
+      return (
+        !q ||
+        [o.customer, o.contact, o.id, ...o.items.flatMap((l) => l.names)].some(
+          (v) => v.toLowerCase().includes(q),
+        )
+      );
+    });
+  }, [store, orderFilter, orderQuery, balanceFilter]);
 
   // Signed-out Luxury Split Login View
   if (!store) {
@@ -278,7 +341,11 @@ export default function Admin() {
         <aside className="adm-login-brand">
           <div className="adm-brand-lockup">
             <span className="adm-brand-kicker">House Console</span>
-            <span className="adm-brand-title">AABHARANA CLOSET</span>
+            <img
+              src="/brand/aabharana-closet.png"
+              className="adm-login-logo"
+              alt="Aabharana Closet"
+            />
           </div>
           <div className="adm-login-hero">
             <h1>Quiet control over every heirloom.</h1>
@@ -336,7 +403,11 @@ export default function Admin() {
                 </div>
               )}
 
-              <button className="adm-btn adm-btn-primary" disabled={busy} style={{ padding: '13px 18px' }}>
+              <button
+                className="adm-btn adm-btn-primary"
+                disabled={busy}
+                style={{ padding: '13px 18px' }}
+              >
                 {busy ? 'Signing in…' : 'Sign in'}
               </button>
             </form>
@@ -368,7 +439,14 @@ export default function Admin() {
         <div className="adm-side-top">
           <div className="adm-side-brand">
             <div className="adm-side-logo">
-              <strong>AABHARANA</strong>
+              <a href="/" aria-label="Aabharana Closet home">
+                <img
+                  src="/brand/aabharana-closet.png"
+                  alt="Aabharana Closet"
+                  width="96"
+                  height="96"
+                />
+              </a>
               <span>Shop Management</span>
             </div>
             <button
@@ -454,12 +532,7 @@ export default function Admin() {
 
         <div className="adm-side-foot">
           <p className="adm-nav-label">Account</p>
-          <a
-            href="/"
-            target="_blank"
-            rel="noreferrer"
-            className="adm-nav-item"
-          >
+          <a href="/" target="_blank" rel="noreferrer" className="adm-nav-item">
             <span className="adm-nav-item-main">
               <ExternalLink size={16} />
               <span>View shop</span>
@@ -485,6 +558,9 @@ export default function Admin() {
             disabled={busy}
             onClick={() => {
               load(null);
+              setOrderQuery('');
+              setBalanceFilter('all');
+              setOrderFilter('all');
               setKey('');
               select('Products');
               setStatus('');
@@ -623,7 +699,8 @@ export default function Admin() {
                 </div>
                 <strong>{formatDKK(stats.revenue)}</strong>
                 <small>
-                  {stats.confirmedOrders} active · {stats.completedOrders} completed
+                  {stats.confirmedOrders} active · {stats.completedOrders}{' '}
+                  completed
                 </small>
               </div>
             </section>
@@ -728,7 +805,8 @@ export default function Admin() {
                     <div>
                       <strong>Contact email</strong>
                       <span>
-                        {store.settings.email || 'Optional · add in Shop details.'}
+                        {store.settings.email ||
+                          'Optional · add in Shop details.'}
                       </span>
                     </div>
                   </div>
@@ -782,7 +860,11 @@ export default function Admin() {
                       </option>
                     ))}
                   </select>
-                  <div className="adm-pills" role="group" aria-label="Product status filter">
+                  <div
+                    className="adm-pills"
+                    role="group"
+                    aria-label="Product status filter"
+                  >
                     {[
                       ['all', 'All'],
                       ['visible', 'Visible'],
@@ -829,8 +911,8 @@ export default function Admin() {
                         <small className="adm-prod-meta">
                           <span className="adm-sku">{p.sku}</span>
                           <span>
-                            {CATEGORIES.find((c) => c.id === p.category)?.label ||
-                              p.category}
+                            {CATEGORIES.find((c) => c.id === p.category)
+                              ?.label || p.category}
                           </span>
                           <span>· {p.region}</span>
                         </small>
@@ -882,20 +964,71 @@ export default function Admin() {
                     : 'Showing live orders only.'}{' '}
                   Pending orders hold stock. Complete rentals after return.
                 </p>
-                <div className="adm-pills" role="group" aria-label="Order status filter">
-                  {['all', 'pending', 'confirmed', 'completed', 'cancelled'].map(
-                    (s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        className="adm-pill"
-                        aria-pressed={orderFilter === s}
-                        onClick={() => setOrderFilter(s)}
-                      >
-                        {s[0].toUpperCase() + s.slice(1)} ({orderCounts[s]})
-                      </button>
-                    ),
-                  )}
+                <div className="adm-order-search">
+                  <input
+                    type="search"
+                    aria-label="Search orders"
+                    placeholder="Customer, contact, reference or piece"
+                    value={orderQuery}
+                    onChange={(e) => setOrderQuery(e.target.value)}
+                  />
+                  <select
+                    aria-label="Payment filter"
+                    value={balanceFilter}
+                    onChange={(e) => setBalanceFilter(e.target.value)}
+                  >
+                    <option value="all">All payments</option>
+                    <option value="unpaid">Unpaid</option>
+                    <option value="held">Deposit held</option>
+                    <option value="refund">Refund or deposit due</option>
+                  </select>
+                </div>
+                <div className="adm-balances">
+                  <span>
+                    Unpaid orders <strong>{stats.unpaid}</strong>
+                  </span>
+                  <span>
+                    Deposits held{' '}
+                    <strong>{formatDKK(stats.deposits / 100)}</strong>
+                  </span>
+                  <span>
+                    Due back{' '}
+                    <strong>
+                      {formatDKK(
+                        stats.refunds.reduce(
+                          (total, b) => total + b.amount,
+                          0,
+                        ) / 100,
+                      )}
+                    </strong>
+                  </span>
+                </div>
+                <p className="adm-payment-note">
+                  Manual records only. Payments and refunds happen outside the
+                  website.
+                </p>
+                <div
+                  className="adm-pills"
+                  role="group"
+                  aria-label="Order status filter"
+                >
+                  {[
+                    'all',
+                    'pending',
+                    'confirmed',
+                    'completed',
+                    'cancelled',
+                  ].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="adm-pill"
+                      aria-pressed={orderFilter === s}
+                      onClick={() => setOrderFilter(s)}
+                    >
+                      {s[0].toUpperCase() + s.slice(1)} ({orderCounts[s]})
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -964,6 +1097,7 @@ export default function Admin() {
                         ))}
                       </div>
 
+                      <OrderPayment order={o} busy={busy} onRecord={run} />
                       <div className="adm-order-foot">
                         <div className="adm-order-total">
                           Total
@@ -996,7 +1130,9 @@ export default function Admin() {
                                   }
                                   onClick={() => {
                                     if (
-                                      confirm(label + ' for ' + o.customer + '?')
+                                      confirm(
+                                        label + ' for ' + o.customer + '?',
+                                      )
                                     )
                                       run('status', { id: o.id, status });
                                   }}
@@ -1135,6 +1271,7 @@ export default function Admin() {
                         }
                       >
                         {[
+                          'Indian jewellery',
                           'North & Deccan',
                           'South Heritage',
                           'Contemporary',
@@ -1341,7 +1478,9 @@ export default function Admin() {
               </p>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <div
+              style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}
+            >
               <button
                 type="button"
                 className="adm-btn"

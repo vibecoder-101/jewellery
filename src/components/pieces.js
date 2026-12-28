@@ -1,519 +1,566 @@
-﻿import * as T from 'three';
+// The coordinates below are in the 630px catalogue reference space.
+// Trace the gold and build a closed, curved shell with a raised relief and
+// bevelled edges. Earrings, pearls, jump rings and drops are modelled separately.
+import * as T from 'three';
+import { suites } from './pairings';
 
-const pi = Math.PI,
-  tau = 2 * pi,
-  { sin, cos } = Math;
-const gold = 'gold',
-  pearl = 'pearl',
-  white = 'polki',
-  red = 'ruby',
-  green = 'emerald';
-const both = [-1, 1];
+const metalwork = new Map();
+export const ready = Promise.all(
+  suites.map(async ({ main, photo }) => {
+    const image = new Image();
+    image.src = '/images/card-' + photo + '.webp';
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 630;
+    canvas.height = 787;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, 630, 787);
+    const texture = new T.Texture(image);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.needsUpdate = true;
+    metalwork.set(main, {
+      texture,
+      pixels: ctx.getImageData(0, 0, 630, 787).data,
+    });
+  }),
+).then(
+  () => true,
+  () => false,
+);
 
-function group(parent, x = 0, y = 0, z = 0, angle = 0, size = 1) {
-  const g = new T.Group();
-  g.position.set(x, y, z);
-  g.scale.setScalar(size);
-  g.rotation.z = angle;
-  parent.add(g);
-  return g;
-}
-
-// Each setting has its own transform. Identical cuts share a draw call.
-export function makePiece(id, paired = false) {
-  const studs = [];
-  const root = new T.Group(),
-    motions = [],
-    batches = new Map();
-  const shapes = {
-    bead: new T.SphereGeometry(1, 16, 10),
-    wire: new T.TorusGeometry(1, 0.072, 7, 40),
-    rim: new T.TorusGeometry(1, 0.15, 8, 28),
-    cut: new T.IcosahedronGeometry(1, 1),
-    coin: new T.CylinderGeometry(1, 1, 1, 32).rotateX(pi / 2),
-    dome: new T.SphereGeometry(1, 32, 14, 0, tau, 0, pi / 2),
-    drop: new T.LatheGeometry(
-      [
-        [0, -1],
-        [0.57, -0.86],
-        [0.95, -0.58],
-        [1, -0.23],
-        [0.79, 0.29],
-        [0.23, 0.96],
-        [0, 1],
-      ].map((p) => new T.Vector2(...p)),
-      12,
-    ),
-  };
-  const palette = {
-    gold: [0xe89c38, 0.92, 0.21],
-    shadow: [0xa7581f, 0.89, 0.32],
-    pearl: [0xffebcf, 0.22, 0.25],
-    polki: [0xfff5e8, 0.85, 0.09],
-    ruby: [0x93001e, 0.38, 0.13],
-    emerald: [0x00693f, 0.42, 0.11],
-    mint: [0x96dfba, 0.25, 0.14],
-  };
-  function put(parent, shape, material, x, y, z, w, h = w, d = w, angle = 0) {
-    const node = group(parent, x, y, z, angle);
-    node.scale.set(w, h, d);
-    const key = shape + material;
-    if (!batches.has(key)) batches.set(key, { shape, material, nodes: [] });
-    batches.get(key).nodes.push(node);
-    return node;
+function cast(source, outline, form, step) {
+  const { pixels } = source;
+  const left = Math.min(...outline.map((p) => p[0])) - step,
+    top = Math.min(...outline.map((p) => p[1])) - step;
+  const cols =
+    Math.ceil((Math.max(...outline.map((p) => p[0])) - left) / step) + 2;
+  const rows =
+    Math.ceil((Math.max(...outline.map((p) => p[1])) - top) / step) + 2;
+  function inside(x, y) {
+    let inPath = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [a, b] = outline[i],
+        [c, d] = outline[j];
+      if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a)
+        inPath = !inPath;
+    }
+    return inPath;
   }
-  function bead(p, x, y, z, r, c = gold) {
-    return put(p, 'bead', c, x, y, z, r);
+  const field = new Float32Array(cols * rows),
+    tone = new Float32Array(cols * rows);
+  for (let j = 1; j < rows - 1; j++)
+    for (let i = 1; i < cols - 1; i++) {
+      const x = left + i * step,
+        y = top + j * step,
+        k = i + j * cols;
+      const idx = (Math.round(x) + Math.round(y) * 630) * 4;
+      if (
+        inside(x, y) &&
+        (pixels[idx] > 52 ||
+          Math.max(
+            pixels[idx - 4],
+            pixels[idx + 4],
+            pixels[idx + 2520],
+            pixels[idx - 2520],
+          ) > 85)
+      ) {
+        field[k] = 32;
+        tone[k] = (pixels[idx] * 0.55 + pixels[idx + 1] * 0.45) / 255;
+      }
+    }
+  // Distance from a cut edge controls the rounded thickness of each link.
+  for (const sign of [1, -1])
+    for (let n = 0; n < field.length; n++) {
+      const k = sign === 1 ? n : field.length - 1 - n;
+      if (field[k])
+        field[k] = Math.min(
+          field[k],
+          1 + Math.min(field[k - sign], field[k - cols * sign]),
+          1.414 +
+            Math.min(
+              field[k - sign * (cols + 1)],
+              field[k - sign * (cols - 1)],
+            ),
+        );
+    }
+  const xyz = [],
+    uv = [],
+    front = [],
+    back = [],
+    map = new Map();
+  function vertex(i, j) {
+    const k = i + j * cols;
+    if (map.has(k)) return map.get(k);
+    const x = left + i * step,
+      y = top + j * step;
+    const [X, Y, Z] = form(x, y);
+    const l = tone[k],
+      bevel = Math.min(1, (field[k] * step) / 9);
+    const thick = 1.75 + 5.5 * Math.sqrt(bevel);
+    const bump = l * 1.5 + bevel * l * 1.65;
+    const index = xyz.length / 3;
+    xyz.push(X, Y, Z + thick + bump, X, Y, Z - thick + 0.56 * bump);
+    uv.push(x / 630, 1 - y / 787, x / 630, 1 - y / 787);
+    map.set(k, index);
+    return index;
   }
-  function setting(p, x, y, z, w, h, c, angle = 0) {
-    const s = group(p, x, y, z, angle);
-    put(s, 'bead', 'shadow', 0, 0, 0, w * 1.13, h * 1.13, w * 0.65);
-    put(s, 'rim', gold, 0, 0, w * 0.32, w, h, w);
-    put(
-      s,
-      c === white ? 'cut' : 'bead',
-      c,
-      0,
-      0,
-      w * 0.4,
-      w * 0.91,
-      h * 0.91,
-      w * 0.58,
+  function filled(k) {
+    return (
+      field[k] > 0 &&
+      field[k + 1] > 0 &&
+      field[k + cols] > 0 &&
+      field[k + cols + 1] > 0
     );
   }
-  function border(p, r, z, n, size, c = gold) {
-    for (let i = 0; i < n; i++)
-      bead(p, sin((i * tau) / n) * r, cos((i * tau) / n) * r, z, size, c);
-  }
-  function flower(p, x, y, z, s, c = red, petals = white, count = 8) {
-    const f = group(p, x, y, z, 0, s);
-    for (let i = 0; i < count; i++) {
-      const a = (tau * i) / count;
-      setting(f, sin(a) * 0.66, cos(a) * 0.66, 0, 0.21, 0.32, petals, -a);
-      bead(f, sin(a + pi / count) * 0.73, cos(a + pi / count) * 0.73, 0, 0.089);
+  for (let j = 1; j < rows - 1; j++)
+    for (let i = 1; i < cols - 1; i++) {
+      const k = j * cols + i;
+      if (!filled(k)) continue;
+      const a = vertex(i, j),
+        b = vertex(i + 1, j),
+        c = vertex(i + 1, j + 1),
+        d = vertex(i, j + 1);
+      front.push(a, d, b, b, d, c);
+      back.push(a + 1, b + 1, d + 1, b + 1, c + 1, d + 1);
+      function wall(v, w) {
+        back.push(v, w, w + 1, v, w + 1, v + 1);
+      }
+      if (!filled(k - cols)) wall(a, b);
+      if (!filled(k + 1)) wall(b, c);
+      if (!filled(k + cols)) wall(c, d);
+      if (!filled(k - 1)) wall(d, a);
     }
-    setting(f, 0, 0, 0.09, 0.35, 0.35, c);
-    border(f, 0.394, 0.22, 22, 0.052);
-    return f;
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(front.concat(back));
+  geo.addGroup(0, front.length, 0);
+  geo.addGroup(front.length, back.length, 1);
+  geo.computeVertexNormals();
+  return geo;
+}
+const templates = {
+  'ac-nakshi': [
+    {
+      cx: 238,
+      cy: 357,
+      span: 207,
+      outline: [
+        [12, 121],
+        [460, 121],
+        [460, 352],
+        [433, 403],
+        [419, 426],
+        [399, 465],
+        [371, 501],
+        [344, 501],
+        [317, 498],
+        [290, 520],
+        [259, 537],
+        [210, 537],
+        [173, 519],
+        [136, 508],
+        [12, 504],
+      ],
+    },
+  ],
+  'ac-antique': [
+    {
+      cx: 306,
+      cy: 421,
+      span: 210,
+      outline: [
+        [67, 94],
+        [132, 94],
+        [144, 349],
+        [213, 425],
+        [405, 437],
+        [474, 343],
+        [490, 94],
+        [561, 94],
+        [558, 750],
+        [60, 750],
+      ],
+    },
+    {
+      cx: 310,
+      cy: 421,
+      span: 140,
+      outline: [
+        [136, 113],
+        [207, 114],
+        [241, 157],
+        [375, 157],
+        [405, 113],
+        [478, 108],
+        [467, 303],
+        [388, 382],
+        [364, 438],
+        [248, 438],
+        [212, 363],
+        [141, 297],
+      ],
+    },
+  ],
+  'ac-matt': [
+    {
+      cx: 304,
+      cy: 304,
+      span: 262,
+      outline: [
+        [31, 48],
+        [580, 48],
+        [580, 457],
+        [370, 514],
+        [328, 527],
+        [275, 527],
+        [207, 483],
+        [29, 426],
+      ],
+    },
+  ],
+};
+export function makePiece(id, paired = false) {
+  const suite = suites.find((s) => s.main === id || s.pair === id);
+  const source = metalwork.get(suite.main);
+  const nakshi = suite.main === 'ac-nakshi',
+    antique = suite.main === 'ac-antique';
+  const pivot = new T.Group(),
+    root = new T.Group();
+  pivot.add(root);
+  const shapes = {
+    ring: new T.TorusGeometry(1, 0.16, 6, 18),
+    globe: new T.SphereGeometry(1, 12, 9),
+    bell: new T.SphereGeometry(1, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+  };
+  const metal = (color, metalness = 0.88, roughness = 0.29) =>
+    new T.MeshStandardMaterial({ color, metalness, roughness });
+  const materials = {
+    relief: new T.MeshStandardMaterial({
+      map: source.texture,
+      color: 0xffe6cb,
+      metalness: 0.48,
+      roughness: 0.49,
+      emissive: 0xffeacf,
+      emissiveMap: source.texture,
+      emissiveIntensity: 0.27,
+    }),
+    base: metal(0xd59345, 0.82, 0.4),
+    gold: metal(0xe7a542),
+    pearl: metal(0xfff1d9, 0.14, 0.23),
+    green: metal(0x006149, 0.28, 0.15),
+    sage: metal(0x82a98f, 0.22, 0.18),
+    ruby: metal(0x920729, 0.28, 0.16),
+  };
+  const parts = [],
+    studs = [],
+    pendulums = [];
+  function panel(parent, outline, form, resolution) {
+    const geo = cast(source, outline, form, resolution);
+    const mesh = new T.Mesh(geo, [materials.relief, materials.base]);
+    parent.add(mesh);
+    parts.push(geo);
   }
-  function fringe(p, x, y, z, s, c, phase) {
-    const f = group(p, x, y, z, 0, s);
-    put(f, 'wire', gold, 0, -0.09, 0, 0.08, 0.13, 0.13);
-    put(f, 'drop', c, 0, -0.48, 0, 0.175, 0.32, 0.175);
-    bead(f, 0, -0.21, 0, 0.1);
-    bead(f, 0, -0.81, 0, 0.04);
-    motions.push((t, u, v) => {
-      f.rotation.z =
-        0.065 * sin(2.5 * t + phase) + u * 0.42 * sin(phase + u * 5) + v * 0.16;
-    });
-  }
-  function necklace(temple) {
-    const count = temple ? 25.5 : 10;
-    for (let i = -count; i <= count; i++) {
-      const n = i / count,
-        a = n * 1.39;
-      const x = sin(a) * 3,
-        y = (1 - cos(a)) * (temple ? 5 : 2.45),
-        z = 1.75 * (cos(a) - 1);
-      const section = group(root, x, y, z);
-      const angle = Math.atan2(sin(a) * (temple ? 5 : 2.45), cos(a) * 3);
-      section.rotation.order = 'YXZ';
-      section.rotation.y = 0.54 * a;
-      section.rotation.z = angle;
-      motions.push((t, u) => {
-        const lag = u ** (1.6 - Math.abs(n));
-        section.position.set(
-          x * (1 + 0.27 * lag),
-          y + lag * (1.65 * cos(n * 4) - 0.7),
-          z - lag * 2,
+  // Batch identical fittings so hundreds of granules cost one draw each.
+  function fittings(parent) {
+    const batches = new Map();
+    function put(shape, material, x, y, z, w, h = w, d = w, angle = 0, rx = 0) {
+      const key = shape + material;
+      if (!batches.has(key))
+        batches.set(key, { shape, material, matrices: [] });
+      const m = new T.Matrix4().makeRotationFromEuler(
+        new T.Euler(rx, 0, angle),
+      );
+      m.scale(new T.Vector3(w, h, d));
+      m.setPosition(x, y, z);
+      batches.get(key).matrices.push(m);
+    }
+    function finish() {
+      for (const { shape, material, matrices } of batches.values()) {
+        const mesh = new T.InstancedMesh(
+          shapes[shape],
+          materials[material],
+          matrices.length,
         );
-        section.rotation.y = 0.54 * a + lag * n * 1.9;
-        section.rotation.z = angle + n * lag * 0.65;
-      });
-      if (temple) {
-        const r = 0.205;
-        put(section, 'coin', gold, 0, 0, 0, r, r, 0.08);
-        put(section, 'wire', 'shadow', 0, 0, 0.046, 0.17);
-        border(section, 0.18, 0.06, 18, 0.019);
-        put(section, 'bead', gold, 0, -0.035, 0.04, 0.087, 0.09, 0.047);
-        bead(section, 0, 0.066, 0.046, 0.06);
-        for (const side of both)
-          put(
-            section,
-            'bead',
-            gold,
-            side * 0.085,
-            -0.053,
-            0.054,
-            0.032,
-            0.087,
-            0.029,
-            -side * 0.7,
-          );
-        setting(section, 0, 0.265, 0, 0.09, 0.104, i % 3 ? red : green);
-        bead(section, 0.1, 0.355, 0, 0.072);
-        bead(section, 0, -0.208, 0, 0.04);
-      } else {
-        const taper = 1 - 0.22 * Math.abs(n);
-        section.scale.setScalar(taper);
-        setting(section, 0, 0, 0, 0.213, 0.27, white, i % 2 ? 0.09 : -0.09);
-        setting(section, 0, 0.41, 0, 0.127, 0.123, white);
-        setting(section, 0, -0.42, 0, 0.144, 0.113, i % 2 ? white : green);
-        for (const side of both) {
-          bead(section, side * 0.163, 0.31, 0, 0.079);
-          bead(section, side * 0.162, -0.32, 0, 0.07);
-          bead(section, side * 0.105, 0.567, 0, 0.062, pearl);
-          bead(section, side * 0.123, -0.568, 0, 0.065, pearl);
-        }
-        if (Math.abs(i) < 10) {
-          const drop = group(section, 0, -0.59, 0, -angle);
-          fringe(drop, 0, 0, 0, i % 2 ? 0.47 : 1.08, i % 2 ? pearl : green, i);
-        }
+        matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+        parent.add(mesh);
+        parts.push(mesh);
       }
     }
-    if (temple) templeMedallion(root, 0, -0.53, 0.22, 1);
-    else flower(root, 0, 0, 0.24, 0.58, green);
+    return { put, finish };
   }
-  function templeMedallion(parent, x, y, z, s) {
-    const f = group(parent, x, y, z, 0, s);
-    put(f, 'coin', 'shadow', 0, 0, 0, 1, 1, 0.2);
-    for (const r of [0.6, 0.68, 1, 1.08]) put(f, 'wire', gold, 0, 0, 0.14, r);
-    for (let i = 0; i < 22; i++) {
-      const a = (tau * i) / 22;
-      setting(
-        f,
-        0.845 * sin(a),
-        0.845 * cos(a),
-        0.15,
-        0.092,
-        0.14,
-        i % 3 ? red : green,
-        -a,
+  function fringe(parent, points, stone, scale) {
+    const group = new T.Group();
+    parent.add(group);
+    group.position.set(...points[Math.floor(points.length / 2)]);
+    const { put, finish } = fittings(group);
+    for (const pt of points) {
+      const [x, y, z] = pt.map(
+        (v, i) => (v - group.position.getComponent(i)) / scale,
       );
-      bead(f, 1.1 * sin(a), 1.1 * cos(a), 0.16, 0.077);
+      put('ring', 'gold', x, y - 4, z, 3.1, 5, 3);
+      for (const side of [-1, 1])
+        put('globe', 'pearl', x + side * 4.1, y - 9, z, 3.6);
+      put('globe', 'gold', x, y - 12, z, 3);
+      put('globe', stone, x, y - 22, z, 6.9, 10.7, 6.9);
+      put('globe', 'gold', x, y - 33, z, 1.9);
     }
-    flower(f, 0, 0, 0.21, 0.59, red, gold);
-    for (let i = -5; i <= 5; i++)
-      fringe(f, 1.1 * sin(i * 0.224), -1.1 * cos(i * 0.224), 0, 0.54, pearl, i);
-  }
-  function earrings(kind) {
-    for (const side of both) {
-      const stud = group(
-        root,
-        side * (kind === 10 && !paired ? 2.55 : 1.34),
-        0,
-        0,
-      );
-      studs.push(stud);
-      flower(
-        stud,
-        0,
-        0,
-        0,
-        kind === 5 ? 0.21 : 0.46,
-        kind === 5 ? gold : red,
-        kind === 9 ? gold : white,
-      );
-      put(stud, 'bead', gold, 0, 0, -0.25, 0.033, 0.033, 0.27);
-      const body = group(stud, 0, kind === 5 ? -0.18 : -0.42, 0);
-      put(body, 'rim', gold, 0, -0.081, 0, 0.102, 0.155, 0.1);
-      motions.push((t, u, v) => {
-        body.rotation.z =
-          side * (u * 0.66 + 0.055 * sin(2 * t + side)) + 0.23 * v;
-        body.rotation.y = side * 0.17 + 0.18 * sin(t + side);
-        stud.position.y = side * u * 1.45;
-      });
-      if (kind === 9) {
-        const bell = group(body, 0, -1.24, 0);
-        put(bell, 'dome', gold, 0, 0, 0, 0.986, 1, 0.986);
-        for (let j = 0; j < 3; j++) {
-          const y = j * 0.27,
-            r = Math.sqrt(1 - y * y);
-          put(bell, 'wire', gold, 0, y, 0, r).rotation.x = pi / 2;
-          for (let i = 0; i < 28; i++) {
-            const a = (i * tau) / 28;
-            const seat = group(bell, r * sin(a), y + 0.114, r * cos(a));
-            seat.rotation.y = a;
-            if (j === 1)
-              setting(seat, 0, 0, 0, 0.084, 0.137, i % 2 ? green : red);
-            else bead(seat, 0, 0, 0, 0.087);
-            if (!j) fringe(seat, 0, -0.028, 0, 0.58, pearl, i);
-          }
-        }
-        for (let j = 0; j < 14; j++) {
-          const a = (j * tau) / 14;
-          const leaf = group(bell, 0.55 * sin(a), 0.78, 0.55 * cos(a));
-          leaf.rotation.set(-0.8, a, 0, 'YXZ');
-          setting(leaf, 0, 0, 0, 0.108, 0.235, red);
-        }
-        bead(bell, 0, 1, 0, 0.155);
-      } else if (kind === 10) {
-        const crescent = group(body, 0, -1.24, 0);
-        put(crescent, 'wire', gold, 0, 0, 0, 1);
-        put(crescent, 'wire', gold, 0, 0.28, 0, 0.695);
-        flower(crescent, 0, -0.18, 0.04, 0.28, red);
-        for (let j = 0; j < 7; j++)
-          bead(crescent, 0, 0.13 + j * 0.13, 0, 0.072, j % 2 ? gold : pearl);
-        for (let i = -9; i <= 9; i++) {
-          const a = i * 0.208,
-            r = 0.75 + 0.103 * Math.abs(a);
-          setting(
-            crescent,
-            r * sin(a),
-            -r * cos(a),
-            0,
-            0.087,
-            0.21 - 0.064 * Math.abs(a),
-            white,
-            a,
-          );
-          bead(crescent, sin(a), -cos(a), 0, 0.06);
-          if (Math.abs(i) < 8)
-            fringe(
-              crescent,
-              sin(a),
-              -cos(a),
-              0,
-              i % 2 ? 0.4 : 0.91,
-              i % 2 ? pearl : 'mint',
-              i,
-            );
-        }
-      } else {
-        put(body, 'bead', gold, 0, -1.32, 0, 0.033, 1.31, 0.033);
-        for (let i = 0; i < 6; i++) {
-          const sign = i === 5 ? 0 : i % 2 ? 1 : -1;
-          const leaf = group(
-            body,
-            0.32 * sign,
-            -0.45 - i * 0.445,
-            0,
-            0.75 * sign,
-          );
-          put(leaf, 'bead', gold, 0, 0, 0, 0.204, 0.51, 0.073);
-          put(leaf, 'bead', 'shadow', 0, 0, 0.07, 0.012, 0.46, 0.012);
-          for (let j = 0; j < 5; j++)
-            for (const d of both)
-              put(
-                leaf,
-                'bead',
-                gold,
-                d * 0.078,
-                -0.27 + j * 0.126,
-                0.064,
-                0.011,
-                0.125,
-                0.012,
-                d * 0.73,
-              );
-          motions.push((t) => {
-            leaf.rotation.y = 0.55 * sin(t * 1.8 + i);
-          });
-        }
-      }
-    }
+    group.scale.setScalar(scale);
+    finish();
+    pendulums.push(group);
   }
 
-  function tikka() {
-    const t = group(root, 0, -1.65, 0);
-    flower(t, 0, 0, 0, 0.9, red);
-    put(t, 'wire', gold, 0, 0, 0, 0.92);
-    for (let j = 0; j < 15; j++) {
-      put(
-        t,
-        'rim',
-        gold,
-        0,
-        0.98 + 0.147 * j,
-        0,
-        0.075,
-        0.103,
-        0.077,
-      ).rotation.y = j % 2 ? 1 : 0;
-    }
-    for (let j = -3; j <= 3; j++)
-      fringe(
-        t,
-        0.92 * sin(j * 0.42),
-        -0.92 * cos(j * 0.42),
-        0,
-        0.69,
-        'mint',
-        j,
-      );
-  }
-  function kadas() {
-    for (const side of both) {
-      const band = group(root);
-      for (const strand of both) {
-        const points = [];
-        for (let i = 0; i < 560; i++) {
-          const a = (i * tau) / 560,
-            b = 20 * a,
-            r = 2 + 0.091 * strand * cos(b);
-          points.push(
-            new T.Vector3(r * cos(a), r * sin(a), 0.091 * strand * sin(b)),
+  if (!paired) {
+    for (const { cx, cy, span, outline } of templates[id]) {
+      const form = (x, y) => {
+        const u = (x - cx) / span;
+        // Drape across a rounded neckline. The two harams hang at different depths.
+        const neck = 1.42 * span * (Math.cos(u * 0.97) - 1);
+        const boss = 17 * Math.exp(-(u * u * 15));
+        return [
+          x - cx,
+          cy - y,
+          neck + boss + (antique && span === 140 ? 22 : 0),
+        ];
+      };
+      panel(root, outline, form, antique ? 2.3 : 1.9);
+      const { put, finish } = fittings(root);
+
+      // The chains are separate round links behind the raised settings.
+      const rails = nakshi
+        ? [
+            [
+              [83, 154],
+              [74, 228],
+              [110, 286],
+              [149, 353],
+              [201, 400],
+            ],
+            [
+              [74, 232],
+              [54, 289],
+              [76, 363],
+              [121, 418],
+              [163, 451],
+            ],
+          ]
+        : antique
+          ? [
+              span === 140
+                ? [
+                    [177, 133],
+                    [176, 236],
+                    [204, 273],
+                    [254, 315],
+                    [309, 340],
+                  ]
+                : [
+                    [105, 110],
+                    [125, 391],
+                    [153, 532],
+                    [198, 580],
+                    [263, 641],
+                    [306, 661],
+                  ],
+            ]
+          : [
+              [
+                [149, 72],
+                [92, 150],
+                [93, 245],
+                [166, 368],
+                [238, 415],
+                [304, 440],
+              ],
+            ];
+      for (const rail of rails)
+        for (const direction of [-1, 1]) {
+          const path = new T.CatmullRomCurve3(
+            rail.map(([x, y]) => {
+              const [a, b, c] = form(cx + direction * (cx - x), y);
+              return new T.Vector3(a, b, c - 4);
+            }),
           );
-          if (i % 3 === 0)
-            bead(band, 2.18 * cos(a), 2.18 * sin(a), 0.089 * strand, 0.032);
+          const count = Math.round(path.getLength() / 9);
+          for (let j = 0; j <= count; j++) {
+            const t = j / count;
+            const { x, y, z } = path.getPointAt(t);
+            const axis = path.getTangentAt(t);
+            put(
+              'ring',
+              'gold',
+              x,
+              y,
+              z,
+              5.8,
+              8.2,
+              5,
+              Math.atan2(-axis.x, axis.y),
+              j % 2 ? 0.56 : -0.56,
+            );
+          }
         }
-        const key = 'coil' + strand;
-        if (!shapes[key])
-          shapes[key] = new T.TubeGeometry(
-            new T.CatmullRomCurve3(points, true),
-            560,
-            0.145,
-            12,
-            true,
+      // A hinged clasp and a short return of alternating chain links on either shoulder.
+      const [tx, ty] = nakshi
+        ? [155, 149]
+        : antique
+          ? span === 140
+            ? [132, 140]
+            : [208, 118]
+          : [145, 72];
+      for (const side of [-1, 1]) {
+        const [x, y, z] = form(cx + side * tx, ty);
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.125;
+          put(
+            'ring',
+            'gold',
+            x - side * 32 * (1 - Math.cos(a)),
+            y + Math.sin(a) * 17,
+            z - i * 6,
+            4.6,
+            6,
+            4.6,
+            i % 2 ? 0.5 : -0.6,
+            1.22,
           );
-        put(band, key, gold, 0, 0, 0, 1);
+        }
       }
-      motions.push((t, u) => {
-        band.position.set(side * (0.24 + u * 1.45), side * (0.47 + u * 0.3), 0);
-        band.rotation.set(
-          1.07 + side * (0.075 + u * 0.36),
-          0.35 * sin(t * 0.58 + side),
-          side * (0.27 + u * 1.2),
-          'ZXY',
-        );
-      });
-    }
-  }
-  function bracelet() {
-    put(root, 'coin', 'shadow', 0, 0, 0, 1.86, 1.86, 0.69);
-    put(root, 'coin', gold, 0, 0, 0, 1.985, 1.985, 0.69);
-    // Hollow inner sleeve
-    shapes.coin = new T.CylinderGeometry(1, 1, 1, 80, 1, true).rotateX(pi / 2);
-    for (const d of both) {
-      put(root, 'wire', gold, 0, 0, d * 0.34, 1.946, 1.946, 1.2);
-      border(root, 2, d * 0.41, 128, 0.047);
-    }
-    for (let i = 0; i < 36; i++) {
-      const a = (i * tau) / 36;
-      const seat = group(root, 2 * sin(a), 2 * cos(a), 0, -a);
-      seat.rotation.order = 'ZXY';
-      seat.rotation.x = -pi / 2;
-      setting(
-        seat,
-        0,
-        0,
-        0,
-        0.131,
-        i % 3 ? 0.15 : 0.274,
-        i % 3 ? white : i % 2 ? green : red,
-      );
-      for (const d of both) bead(seat, 0.172, d * 0.231, 0, 0.065);
-    }
-    root.rotation.x = 1.08;
-  }
-  function ring() {
-    for (const d of both)
-      put(root, 'wire', gold, 0, 0, 0, 1.55, 1.54, 1.87).rotation.y = d * 0.11;
-    const head = group(root, 0, 1.58, 0);
-    head.rotation.x = -pi / 2;
-    flower(head, 0, 0, 0.12, 1.15, green);
-    put(head, 'bead', green, 0, 0, 0.52, 0.333, 0.412, 0.217);
-    put(head, 'rim', gold, 0, 0, 0.48, 0.37, 0.46, 0.37);
-    for (const side of both)
-      for (let i = 0; i < 9; i++)
-        bead(
+      finish();
+      if (nakshi) {
+        const points = Array.from({ length: 9 }, (_, i) => {
+          const u = (i - 4) / 4;
+          return form(cx + u * 87, 531 - u * u * 38);
+        });
+        fringe(root, points, 'green', 1.45);
+      }
+      if (!nakshi && !antique) {
+        fringe(
           root,
-          side * 1.58 * sin(0.45 + i * 0.083),
-          1.58 * cos(0.45 + i * 0.083),
-          0,
-          0.091,
-          white,
+          [-2, -1, 0, 1, 2].map((i) => form(cx + i * 26, 516 - 4.6 * i * i)),
+          'sage',
+          1.08,
         );
-    root.rotation.set(0.88, -0.48, -0.24);
-  }
-  switch (id) {
-    case 2:
-    case 3:
-      necklace(id === 3);
-      break;
-    case 4:
-      templeMedallion(root, 0, 0, 0, 1.5);
-      for (const d of both)
-        for (let i = 0; i < 13; i++) {
-          const link = group(
-            root,
-            d * (1.16 + 0.075 * i),
-            1.11 + 0.243 * i,
-            -0.065 * i,
-            d * -0.29,
-          );
-          setting(link, 0, 0, 0, 0.162, 0.139, i % 2 ? red : gold);
-          bead(link, d * 0.213, 0, 0, 0.105);
-          bead(link, -d * 0.187, 0, 0, 0.059, pearl);
+      }
+    }
+  } else {
+    const ear = new T.Group();
+    const { put, finish } = fittings(ear);
+    const [cx, top, cy, span] = nakshi
+      ? [446, 418, 505, 25]
+      : antique
+        ? [355, 28, 86, 26]
+        : [418, 516, 582, 43];
+    if (!nakshi && !antique) {
+      panel(
+        ear,
+        [
+          [372, 515],
+          [464, 515],
+          [464, 622],
+          [372, 622],
+        ],
+        (x, y) => [x - cx, cy - y, 12 - (x - cx) ** 2 * 0.011],
+        1.35,
+      );
+      fringe(
+        ear,
+        [-2, -1, 0, 1, 2].map((i) => [i * 15, -37 + Math.abs(i) * 3, 8]),
+        'pearl',
+        0.79,
+      );
+      put('globe', 'sage', 0, -60, 12, 8, 9, 8);
+    } else {
+      const radius = nakshi ? 39 : 30;
+      const y0 = nakshi ? -33 : -24;
+      const height = nakshi ? 61 : 41;
+
+      panel(
+        ear,
+        [
+          [cx - span, top],
+          [cx + span, top],
+          [cx + span, cy - y0 - height - 1],
+          [cx - span, cy - y0 - height - 1],
+        ],
+        (x, y) => [x - cx, cy - y, 0],
+        1.25,
+      );
+      put('ring', 'gold', 0, y0 + height + 2, 0, 4, 8, 4);
+      put('bell', 'base', 0, y0, 0, radius, height, radius);
+      for (let level = 0; level <= 4; level++) {
+        const angle = 0.034 + level * 0.298,
+          r = radius * Math.cos(angle),
+          y = y0 + height * Math.sin(angle);
+        put('ring', 'gold', 0, y, 0, r, r, 9, 0, Math.PI / 2);
+        const count = Math.round(r * 0.85);
+        for (let j = 0; j < count; j++) {
+          const a = ((j + level * 0.5) * 2 * Math.PI) / count;
+          const x = Math.sin(a) * r,
+            z = Math.cos(a) * r;
+          if (level === 2) {
+            put('ring', 'gold', x, y + 2, z, 4.7, 7.8, 4, j % 2 ? 0.55 : -0.55);
+            put(
+              'globe',
+              antique && j % 2 ? 'ruby' : 'gold',
+              x,
+              y + 2,
+              z,
+              2.8,
+              5.8,
+              2.8,
+            );
+          } else put('globe', 'gold', x, y + 2, z, 3.3, 4.1, 3.3);
+          put('globe', 'gold', x, y + 7, z, 2.3);
         }
-      break;
-    case 5:
-    case 9:
-    case 10:
-      earrings(id);
-      if (id === 10 && !paired) tikka();
-      break;
-    case 6:
-      kadas();
-      break;
-    case 7:
-      ring();
-      break;
-    case 8:
-      bracelet();
-      break;
-    default:
-      throw new Error('Unknown jewellery model ' + id);
-  }
-  const object = new T.Group();
-  const materials = {};
-  for (const batch of batches.values()) {
-    const { shape, material, nodes } = batch;
-    const [color, metalness, roughness] = palette[material];
-    const mat = (materials[material] ??= new T.MeshStandardMaterial({
-      color,
-      metalness,
-      roughness,
-      flatShading: shape === 'cut',
-      side: shape === 'coin' ? T.DoubleSide : T.FrontSide,
-    }));
-    const mesh = (batch.mesh = new T.InstancedMesh(
-      shapes[shape],
-      mat,
-      nodes.length,
-    ));
-    mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    object.add(mesh);
-  }
-  function update(time, unfold, velocity) {
-    for (const move of motions) move(time, unfold, velocity);
-    root.updateMatrixWorld(true);
-    for (const { mesh, nodes } of batches.values()) {
-      nodes.forEach((node, i) => mesh.setMatrixAt(i, node.matrixWorld));
-      mesh.instanceMatrix.needsUpdate = true;
+      }
+      fringe(
+        ear,
+        Array.from({ length: 15 }, (_, i) => {
+          const a = (i * Math.PI * 2) / 15;
+          return [radius * Math.sin(a), y0, radius * Math.cos(a)];
+        }),
+        nakshi ? 'green' : 'gold',
+        nakshi ? 1.09 : 0.73,
+      );
+    }
+    finish();
+    for (const side of [-1, 1]) {
+      const stud = side === -1 ? ear : ear.clone();
+      if (side === 1) {
+        pendulums.push(stud.children.find((c) => c.isGroup));
+        stud.traverse((c) => {
+          if (c.isInstancedMesh) parts.push(c);
+        });
+      }
+      studs.push(stud);
+      root.add(stud);
     }
   }
-  update(0, 0, 0);
-  const bounds = new T.Box3().setFromObject(object);
+  // Use one earring's true dimensions for framing and for the pre-rendered turns.
+  const bounds = new T.Box3().setFromObject(root);
   const size = bounds.getSize(new T.Vector3());
-  object.position.copy(bounds.getCenter(new T.Vector3())).negate();
-  const pivot = new T.Group();
-  pivot.add(object);
+  const centre = bounds.getCenter(new T.Vector3());
+  root.position.copy(centre).negate();
   return {
     pivot,
     size,
     spread(distance, angle = 0) {
       studs.forEach((stud, i) => {
-        stud.position.x = both[i] * distance;
+        stud.position.x = (i ? 1 : -1) * distance;
         stud.rotation.y = angle;
       });
     },
-    update: motions.length ? update : () => {},
+    update(time, unfold, velocity) {
+      for (const g of pendulums) {
+        g.rotation.x = Math.sin(time * 2.1) * 0.055 + velocity * 0.31;
+        g.rotation.z = 0.022 * Math.sin(time * 1.7) + velocity * 0.05;
+      }
+    },
     dispose() {
-      object.children.forEach((mesh) => mesh.dispose());
-      Object.values(shapes).forEach((g) => g.dispose());
-      Object.values(materials).forEach((m) => m.dispose());
+      for (const part of parts) part.dispose();
+      for (const shape of Object.values(shapes)) shape.dispose();
+      for (const material of Object.values(materials)) material.dispose();
     },
   };
 }

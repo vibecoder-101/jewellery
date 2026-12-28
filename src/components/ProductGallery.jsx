@@ -12,6 +12,13 @@ export default function ProductGallery({ piece }) {
   const { photos, name } = piece;
   const count = photos.length;
   const index = selected < count ? selected : 0;
+  const source = photos[index].startsWith('/images/worn-')
+    ? 'On model \u00b7 AI visualisation'
+    : photos[index].startsWith('/images/studio-')
+      ? 'Studio visualisation'
+      : photos[index].startsWith('/images/detail-')
+        ? 'Original product photograph'
+        : null;
   function move(delta) {
     select((index + delta + count) % count);
   }
@@ -97,6 +104,11 @@ export default function ProductGallery({ piece }) {
             </>
           )}
         </div>
+        {source && (
+          <p className="photo-source" aria-live="polite">
+            {source}
+          </p>
+        )}
         {count > 1 && (
           <div className="photo-strip">
             {photos.map((url, i) => (

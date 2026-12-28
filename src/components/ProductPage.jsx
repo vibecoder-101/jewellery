@@ -1,3 +1,4 @@
+import Brand from './Brand';
 import { useState } from 'react';
 import {
   ArrowRight,
@@ -18,11 +19,13 @@ import {
   today,
   whatsapp,
   productPath,
+  setPhoto,
 } from '../data/catalog';
 
 export default function ProductPage({
   piece,
   initialMode,
+  initialSet,
   onAddToBag,
   saved,
   onSave,
@@ -31,7 +34,7 @@ export default function ProductPage({
 }) {
   const { products, settings } = useShop();
   const [mode, choose] = useState(initialMode);
-  const [set, selectSet] = useState(false);
+  const [set, selectSet] = useState(initialSet);
   if (!piece) return null;
   const { eventDate: date, rentalTier: days } = dates;
   const price = (kind, full) =>
@@ -63,19 +66,20 @@ export default function ProductPage({
       : '',
     'Price ' + money(line.fee),
     renting ? 'Refundable deposit ' + money(line.deposit) : '',
-    location.origin + productPath(piece),
+    location.origin + productPath({ ...piece, completeSet: set }),
   ]
     .filter(Boolean)
     .join('\n');
   const position = products.findIndex((p) => p.id === piece.id);
   const adjacent = (step) =>
     products[(position + step + products.length) % products.length];
+  const cover = set ? setPhoto(piece) : piece.image;
   const matches = products.filter((p) => piece.members.includes(p.id));
   return (
     <main className="piece-page">
       <nav className="piece-nav" aria-label="Collection navigation">
-        <a href="#catalog">
-          <ArrowLeft size={17} /> Back to collection
+        <a href="/catalogue">
+          <ArrowLeft size={17} /> Back to catalogue
         </a>
         {products.length > 1 && (
           <div>
@@ -94,7 +98,13 @@ export default function ProductPage({
       </nav>
       <section className="piece-layout">
         <div className="piece-portrait">
-          <ProductGallery piece={piece} />
+          <ProductGallery
+            key={String(set)}
+            piece={{
+              ...piece,
+              photos: [cover, ...piece.photos.filter((url) => url !== cover)],
+            }}
+          />
           <div className="piece-caption">
             <span>{piece.origin || piece.region}</span>
             <span>{piece.sku}</span>
@@ -111,8 +121,14 @@ export default function ProductPage({
               <Heart size={22} fill={saved ? 'currentColor' : 'none'} />
             </button>
           </div>
-          <h1 tabIndex={-1}>{piece.name}</h1>
-          <p className="note">{piece.story}</p>
+          <h1 tabIndex={-1}>
+            {set
+              ? piece.name.replace(/ (Short|Long) Haram$/, ' Combo')
+              : piece.name}
+          </h1>
+          <p className="note">
+            {set ? 'Includes ' + line.names.join(' and ') + '.' : piece.story}
+          </p>
 
           <div
             className="modes order-options"
@@ -190,7 +206,7 @@ export default function ProductPage({
             className="action"
             disabled={!line.open || !valid}
             onClick={() => {
-              onAddToBag({ ...line, piece });
+              onAddToBag({ ...line, piece: { ...piece, image: cover } });
             }}
           >
             {!valid
@@ -292,9 +308,7 @@ export default function ProductPage({
         </section>
       )}
       <footer className="piece-footer">
-        <a href="#top" className="wordmark">
-          Aabharana Closet
-        </a>
+        <Brand footer />
         <a href="#process">How it works</a>
         <a href="#contact">Contact us</a>
         <a href="#terms">Terms &amp; conditions</a>

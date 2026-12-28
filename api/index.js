@@ -165,7 +165,7 @@ export default async function handler(req, res) {
     const { products, settings } = await pgSnapshot(false);
 
     if (path === '/sitemap.xml') {
-      const urls = ['/', ...products.map(productPath)]
+      const urls = ['/', '/catalogue', ...products.map(productPath)]
         .map((page) => `<url><loc>${escapeHtml(base + page)}</loc></url>`)
         .join('');
       return send(
@@ -220,8 +220,8 @@ export default async function handler(req, res) {
     res.statusCode = 404;
     return send({ error: 'Not found.' });
   } catch (e) {
-    console.error('[api/index]', e);
-    res.statusCode = e.status || 400;
+    res.statusCode = e.status || (e instanceof SyntaxError ? 400 : 500);
+    if (res.statusCode >= 500) console.error('[api/index]', e);
     return send({
       error: e.status
         ? e.message

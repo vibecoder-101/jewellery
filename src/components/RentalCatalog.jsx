@@ -1,7 +1,9 @@
 import { useShop } from '../useShop';
-import { motion } from 'framer-motion';
+import { useLayoutEffect, useRef } from 'react';
+import './catalogue.css';
 import { CalendarDays, ChevronDown, Heart } from 'lucide-react';
 import {
+  cardPhoto,
   CATEGORIES,
   RENTAL_TIERS,
   checkPieceAvailability,
@@ -29,11 +31,11 @@ function Filter({ label, value, options, change }) {
 }
 export default function RentalCatalog({
   items,
+  entries,
   sub,
   setSub,
   wishlistOnly,
-  selectedRegion,
-  setSelectedRegion,
+
   selectedOccasion,
   setSelectedOccasion,
   selectedCategory,
@@ -50,10 +52,17 @@ export default function RentalCatalog({
   onResetFilters,
 }) {
   const { products, settings } = useShop();
+  const categories = useRef(null);
+  useLayoutEffect(() => {
+    const row = categories.current;
+    const active = row.querySelector('[aria-pressed="true"]');
+    if (active)
+      row.scrollLeft =
+        active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+  }, [selectedCategory]);
   const filtered =
     sub !== 'All' ||
     wishlistOnly ||
-    selectedRegion !== 'All' ||
     selectedOccasion !== 'All' ||
     selectedCategory !== 'all' ||
     onlyAvailable;
@@ -61,8 +70,18 @@ export default function RentalCatalog({
     <section id="catalog" className="page-block">
       <div className="section-heading">
         <div>
-          <div className="label">Rent or buy · Denmark</div>
-          <h2>{wishlistOnly ? 'Your wishlist' : 'The collection'}</h2>
+          <div className="label">
+            Aabharana Closet &nbsp; / &nbsp; Rent or buy
+          </div>
+          <h1>
+            {wishlistOnly ? (
+              'Your wishlist'
+            ) : (
+              <>
+                Jewellery <em>catalogue</em>
+              </>
+            )}
+          </h1>
         </div>
         <div className="dates">
           <button onClick={onOpenDateModal}>
@@ -84,11 +103,18 @@ export default function RentalCatalog({
       {settings.demo && (
         <p className="demo-note">Sample DKK prices · Test orders only</p>
       )}
-      <div className="category-nav">
-        {CATEGORIES.map((c) => (
+      <div className="category-nav" ref={categories}>
+        {[
+          CATEGORIES[0],
+          { id: 'combos', label: 'Combo sets' },
+          ...CATEGORIES.slice(1).filter((c) =>
+            products.some((p) => p.category === c.id),
+          ),
+        ].map((c) => (
           <button
             key={c.id}
             aria-pressed={selectedCategory === c.id}
+
             onClick={() => onSelectCategory(c.id)}
           >
             {c.label}
@@ -99,29 +125,14 @@ export default function RentalCatalog({
         <Filter
           label="All subcategories"
           value={sub}
-          options={[
-            ...new Set(
-              products
-                .filter(
-                  (p) =>
-                    selectedCategory === 'all' ||
-                    p.category === selectedCategory,
-                )
-                .map((p) => p.subcategory),
-            ),
-          ]}
+          options={[...new Set(entries.map((p) => p.subcategory))]}
           change={setSub}
         />
-        <Filter
-          label="All regions"
-          value={selectedRegion}
-          options={['North & Deccan', 'South Heritage', 'Contemporary']}
-          change={setSelectedRegion}
-        />
+
         <Filter
           label="All occasions"
           value={selectedOccasion}
-          options={['Muhurtham', 'Sangeet', 'Reception', 'Cocktail', 'Festive']}
+          options={[...new Set(entries.flatMap((p) => p.occasion))]}
           change={setSelectedOccasion}
         />
         <label>
@@ -163,13 +174,7 @@ export default function RentalCatalog({
 
             const saved = wishlist.includes(piece.id);
             return (
-              <motion.article
-                key={piece.id}
-                initial={{ opacity: 0, y: 15 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: (i % 3) * 0.06 }}
-              >
+              <article key={piece.id}>
                 <a
                   href={productPath(piece)}
                   className="product"
@@ -181,30 +186,30 @@ export default function RentalCatalog({
                   }}
                 >
                   <div className="editorial-photo">
-                    <img loading="lazy" src={piece.image} alt={piece.name} />
-                    {eventDate && !availability.available && (
-                      <span className="reserved">Reserved</span>
-                    )}
+                    <img
+                      loading={i < 4 ? 'eager' : 'lazy'}
+                      src={cardPhoto(piece.image)}
+                      alt={piece.name}
+                    />
+                    {eventDate &&
+                      !(piece.setOpen ?? availability.available) && (
+                        <span className="reserved">Reserved</span>
+                      )}
                   </div>
                   <p className="product-type">
-                    {piece.craft} · {piece.weightGrams} g
+                    {piece.craft}{' '}
+                    {piece.members.length > 0 && !piece.completeSet && (
+                      <span> &middot; Set available</span>
+                    )}
                   </p>
                   <h3>{piece.name}</h3>
-                  <p className="price">
-                    Rent {formatDKK(piece.rates[rentalTier])}{' '}
-                    <span>
-                      / {rentalTier} {rentalTier === 1 ? 'day' : 'days'}
-                    </span>
-                  </p>
-                  <p className="price">Buy {formatDKK(piece.sale)}</p>
-                  <p className="deposit">
-                    Refundable deposit {formatDKK(piece.deposit)}
-                  </p>
                 </a>
                 <div className="modes">
-                  <button onClick={() => onOpenInspector(piece)}>Rent</button>
+                  <button onClick={() => onOpenInspector(piece)}>
+                    Rent <strong>{formatDKK(piece.rates[rentalTier])}</strong>
+                  </button>
                   <button onClick={() => onOpenInspector(piece, 'buy')}>
-                    Buy
+                    Buy <strong>{formatDKK(piece.sale)}</strong>
                   </button>
                 </div>
                 <button
@@ -215,7 +220,7 @@ export default function RentalCatalog({
                 >
                   <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
                 </button>
-              </motion.article>
+              </article>
             );
           })}
         </div>

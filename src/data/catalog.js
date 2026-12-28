@@ -2,8 +2,19 @@ export const RENTAL_TIERS = [1, 3, 5, 7].map((id) => ({
   id,
   label: id === 1 ? '1 Day Rental' : id + ' days',
 }));
+export const COLLECTIONS = [
+  { id: 'jadavu', label: 'Jadavu & Kemp' },
+  { id: 'pearl', label: 'Pearl Nakshi' },
+  { id: 'victorian', label: 'Victorian Nakshi' },
+  { id: 'nakshi', label: 'Gold Nakshi' },
+  { id: 'antique', label: 'Antique Matt' },
+  { id: 'matt', label: 'Matt finish' },
+  { id: 'kasu', label: 'Kasu & replicas' },
+  { id: 'diamond', label: 'Diamond replica' },
+];
 export const CATEGORIES = [
-  { id: 'all', label: 'View All' },
+  { id: 'all', label: 'View all' },
+  ...COLLECTIONS,
   { id: 'necklaces', label: 'Necklaces' },
   { id: 'chokers', label: 'Chokers' },
   { id: 'earrings', label: 'Earrings' },
@@ -12,40 +23,13 @@ export const CATEGORIES = [
   { id: 'rings', label: 'Rings' },
   { id: 'bridal', label: 'Celebrations' },
 ];
-
 export const CURATED_EDITS = [
-  {
-    id: 'fine-polki',
-    title: 'Polki & kundan',
-    subtitle: 'Uncut stones in traditional gold settings',
-    filter: { region: 'North & Deccan' },
-  },
-  {
-    id: 'temple',
-    title: 'Temple gold',
-    subtitle: 'Nakshi reliefs and deep red kemp stones',
-    filter: { region: 'South Heritage' },
-  },
-  {
-    id: 'modern',
-    title: 'Modern classics',
-    subtitle: 'Sculptural gold for a silk sari or evening dress',
-    filter: { region: 'Contemporary' },
-  },
-  {
-    id: 'light',
-    title: 'A touch of gold',
-    subtitle: 'Lightweight earrings for intimate gatherings',
-    filter: { category: 'earrings' },
-  },
-  {
-    id: 'bridal',
-    title: 'The wedding edit',
-    subtitle: 'Bridal jewellery for the muhurtham',
-    filter: { occasion: 'Muhurtham' },
-  },
-];
-
+  ['jadavu', 'Jadavu & Kemp', 'Red stones and interchangeable pendants'],
+  ['pearl', 'Pearl Nakshi', 'Sculpted gold and pearl-like drops'],
+  ['victorian', 'Victorian Nakshi', 'Green accents and layered settings'],
+  ['kasu', 'Kasu & replicas', 'Coin borders and fine stonework'],
+  ['antique', 'Antique Matt', 'Soft gold tones and temple reliefs'],
+].map(([id, title, subtitle]) => ({ id, title, subtitle }));
 export function addDays(isoDate, days) {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
@@ -131,7 +115,47 @@ export function quote(products, id, set, mode, date, days) {
     open: pieces.every((p) => available(p, mode, date, days)),
   };
 }
-export const productPath = (p) => '/product/' + p.id;
+export const productPath = (p) =>
+  '/product/' + p.id + (p.completeSet ? '?set=1' : '');
+export const cardPhoto = (url) =>
+  url
+    .replace('/images/worn-', '/images/look-')
+    .replace(/^\/images\/studio-(\d+)\.webp$/, '/images/card-$1.webp');
+export function setPhoto(piece) {
+  return (
+    piece.photos.find((url) =>
+      /^\/images\/studio-(14|24|28)\.webp$/.test(url),
+    ) || piece.image
+  );
+}
+// Group reciprocal short/long listings by the stock IDs used at checkout.
+export function comboListings(products, date, days) {
+  const seen = new Set();
+  return products.flatMap((p) => {
+    if (!p.members.length) return /combo/i.test(p.subcategory) ? [p] : [];
+    const rent = quote(products, p.id, true, 'rent', date, days);
+    if (!rent) return [];
+    const key = [...rent.ids].sort().join('|');
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const buy = quote(products, p.id, true, 'buy', date, days);
+    const name = / (Short|Long) Haram$/.test(p.name)
+      ? p.name.replace(/ (Short|Long) Haram$/, ' Combo')
+      : p.name + ' Set';
+    return [
+      {
+        ...p,
+        name,
+        image: setPhoto(p),
+        completeSet: true,
+        subcategory: 'Combo set',
+        setOpen: rent.open,
+        rates: { [days]: rent.fee },
+        sale: buy.fee,
+      },
+    ];
+  });
+}
 export function whatsapp(number, message) {
   return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
 }

@@ -13,7 +13,7 @@ export default function CollectionView({ piece, ...controls }) {
   return (
     <Suspense fallback={photo}>
       <Canvas
-        id={Number(piece.id.slice(3))}
+        id={piece.id}
         label={piece.name + ' · 3D study'}
 
         {...controls}

@@ -24,7 +24,7 @@ export function pairingScene(scene, surface, progress, makePiece) {
   function resize(w, h) {
     width = w;
     height = h;
-    upper = Math.round(Math.min(144, h * 0.28));
+    upper = Math.round(Math.min(121, h * 0.23));
     stage = h - upper;
     compact = w / stage < 1.48;
     spacing = Math.min(w * 0.305, 330);
@@ -37,20 +37,20 @@ export function pairingScene(scene, surface, progress, makePiece) {
     );
     for (const { centre, ears } of groups) {
       centre.large = Math.min(
-        (w * (compact ? 0.8 : 0.485)) / centre.size.x,
-        (stage * (compact ? 0.52 : 0.86)) / centre.size.y,
+        (w * (compact ? 0.91 : 0.555)) / centre.size.x,
+        (stage * (compact ? 0.575 : 0.957)) / centre.size.y,
       );
       centre.mini = Math.min(
-        (spacing * 0.42) / centre.size.x,
+        (spacing * 0.384) / centre.size.x,
         ((upper - 36) * 0.86) / centre.size.y,
       );
       ears.large = Math.min(
-        (stage * (compact ? 0.276 : 0.49)) / ears.size.y,
-        (w * (compact ? 0.5 : 0.22)) / ears.size.x,
+        (stage * (compact ? 0.267 : 0.473)) / ears.size.y,
+        (w * (compact ? 0.32 : 0.17)) / ears.size.x,
       );
       ears.mini = Math.min(
         ((upper - 36) * 0.67) / ears.size.y,
-        (spacing * 0.26) / ears.size.x,
+        (spacing * 0.145) / ears.size.x,
       );
       ears.distance = compact
         ? w * 0.232
@@ -93,7 +93,7 @@ export function pairingScene(scene, surface, progress, makePiece) {
       const x = lerp(slot, pass * lane, split) * (1 - merge);
       const drop = f + 0.13 * Math.sin(Math.PI * f) * smoothstep(f, 0.18, 0.57);
       const control = smoothstep(f, 0.55, 1);
-      const y = height / 2 - upper - stage * (compact ? 0.314 : 0.5);
+      const y = height / 2 - upper - stage * (compact ? 0.3 : 0.5);
       const scale = lerp(centre.mini, centre.large, f ** 2.1);
       centre.pivot.position.set(x, lerp(slotY, y, drop), 0);
       centre.pivot.scale.setScalar(scale);
@@ -117,7 +117,7 @@ export function pairingScene(scene, surface, progress, makePiece) {
           slotY,
           height / 2 -
             upper -
-            stage * (compact ? lerp(0.314, 0.78, compactDrop) : 0.5),
+            stage * (compact ? lerp(0.3, 0.78, compactDrop) : 0.5),
           drop,
         ),
         0,
@@ -135,7 +135,7 @@ export function pairingScene(scene, surface, progress, makePiece) {
       slots[i].style.setProperty('--mark', smoothstep(f, 0.24, 0.73));
       if (i === active) {
         radius = ears.distance;
-        niche = ears.large * ears.size.y * (i === 1 ? 1.35 : 1.12);
+        niche = ears.large * ears.size.y * 1.31;
         strength = smoothstep(f, 0.77, 1);
       }
     });

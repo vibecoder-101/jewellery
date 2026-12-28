@@ -1,11 +1,3 @@
-﻿.wordmark {
-  font-size: clamp(18px, 1.85vw, 28px);
-  letter-spacing: 0.09em;
-  white-space: nowrap;
-}
-.mast .wordmark .crest {
-  width: 46px;
-}
 .campaign h1 {
   font-size: min(4.55vw, 9.8vh);
   line-height: 1.13;
@@ -79,25 +71,20 @@
 .rental-fields fieldset button:not(:first-child) {
   flex: 1;
 }
-.highlights,
 .information {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5vw;
   border-top: 1px solid var(--line);
 }
-.highlights h2,
 .information h2 {
   font-size: clamp(30px, 3vw, 52px);
   margin-bottom: 28px;
 }
-.highlights > div,
 .information > div {
   scroll-margin-top: 110px;
 }
-.highlights .suggest {
-  grid-template-columns: 84px 1fr auto;
-}
+
 .information {
   line-height: 1.8;
 }
@@ -196,24 +183,14 @@
   }
 }
 @media (max-width: 760px) {
-  .mast .wordmark {
-    font-size: clamp(13px, 3.84vw, 21px);
-    letter-spacing: 0.048em;
-  }
-  .mast .wordmark .crest {
-    width: 35px;
-  }
   .campaign h1 {
     font-size: min(9.3vw, 5.4svh);
   }
-  .highlights,
   .information {
     grid-template-columns: 100%;
     gap: 40px;
   }
-  .highlights .suggest {
-    grid-template-columns: 64px 1fr auto;
-  }
+
   .sort-row {
     gap: 10px 16px;
   }
@@ -259,9 +236,6 @@
   .dates button:first-child {
     flex-basis: 100%;
     border: 0;
-  }
-  .mast .wordmark {
-    font-size: 12px;
   }
   .select-wrap {
     max-width: 100%;
@@ -336,4 +310,32 @@
   .order-options strong {
     font-size: 15px;
   }
+}
+.brand-home {
+  display: block;
+  align-self: center;
+  justify-self: center;
+}
+.brand-home img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mast {
+  background: white;
+}
+.mast .brand-home {
+  width: var(--head);
+  max-width: 100%;
+  transition: width 0.4s;
+}
+@media (min-width: 761px) {
+  .mast.solid .brand-home {
+    width: 78px;
+  }
+}
+footer .brand-home {
+  width: min(164px, 100%);
+  justify-self: start;
+  align-self: start;
 }

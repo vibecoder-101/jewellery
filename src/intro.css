@@ -1,84 +1,82 @@
-﻿.house-intro {
+.house-intro {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   z-index: 100;
-  background: radial-gradient(
-    ellipse at 50% 42%,
-    #621c2b,
-    #3e0a17 65%,
-    #2c0812
-  );
-  color: #fff3df;
   display: grid;
   place-items: center;
-  animation: unveil 0.65s cubic-bezier(0.76, 0, 0.2, 1) 1.35s both;
+  isolation: isolate;
+}
+.house-intro::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    circle,
+    white min(66vw, 55svh, 390px),
+    #f6ece0 100%
+  );
+  transition: opacity 0.65s ease 0.12s;
 }
 .intro-signature {
+  position: relative;
+  width: min(93vw, 77svh, 550px);
+  aspect-ratio: 1;
   display: grid;
-  justify-items: center;
-  gap: clamp(12px, 2.1vh, 22px);
-  animation: lift-signature 0.44s ease 1.29s forwards;
+  place-items: center;
 }
-.intro-lotus {
-  width: clamp(76px, 8vw, 118px);
-  stroke-width: 1;
-  color: #e9bf80;
+.intro-logo {
+  position: relative;
+  width: 100%;
+  height: auto;
+  opacity: 0;
 }
-.intro-lotus path {
-  stroke-dasharray: 100;
-  animation: trace 0.78s ease-out both;
+.ready .intro-logo {
+  opacity: 1;
 }
-.intro-lotus path:nth-child(n + 3) {
-  animation-delay: 0.11s;
+.intro-setting {
+  position: absolute;
+  width: 100%;
+  inset: 0;
+  stroke: #b78b50;
+  stroke-width: 0.85;
+  opacity: 0;
+  transition: opacity 0.32s ease;
 }
-.intro-lotus path:nth-child(n + 5) {
-  animation-delay: 0.2s;
+.ready .intro-setting {
+  opacity: 1;
 }
-.intro-name {
-  font: 400 clamp(20px, 6vw, 70px)/1.28 var(--font-serif);
-  text-transform: uppercase;
-  letter-spacing: 0.085em;
-  animation: signature 0.75s cubic-bezier(0.22, 0.7, 0.25, 1) 0.21s both;
+.ready .intro-setting > path {
+  stroke-dasharray: 1;
+  animation: trace-setting 1.08s cubic-bezier(0.35, 0.01, 0.16, 1) both;
 }
-.intro-motto {
-  font: italic clamp(14px, 1.5vw, 22px)/1.5 var(--font-serif);
-  color: #efd1ab;
-  animation: signature 0.58s ease-out 0.49s both;
+.ready .intro-setting > circle,
+.ready .intro-setting > g {
+  animation: set-gold 0.55s ease 0.52s both;
 }
-@keyframes trace {
+.depart .intro-setting,
+.house-intro.depart::before {
+  opacity: 0;
+}
+body:has(.house-intro) .mast .brand-home img {
+  visibility: hidden;
+}
+@keyframes trace-setting {
   from {
-    stroke-dashoffset: 100;
+    stroke-dashoffset: 1;
   }
   to {
     stroke-dashoffset: 0;
   }
 }
-@keyframes signature {
+@keyframes set-gold {
   from {
     opacity: 0;
-    transform: translateY(12px);
-    clip-path: inset(0 0 100%);
   }
   to {
     opacity: 1;
-    transform: none;
-    clip-path: inset(0);
-  }
-}
-@keyframes lift-signature {
-  to {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-@keyframes unveil {
-  from {
-    clip-path: inset(0);
-  }
-  to {
-    clip-path: inset(0 0 100%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

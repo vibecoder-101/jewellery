@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { orderAmounts } from '../data/settlement';
+import { useState, useRef } from 'react';
 import { Trash2, ArrowRight } from 'lucide-react';
 import HouseDialog from './HouseDialog';
 import { request, formatDKK as money, getRentalWindow } from '../data/catalog';
@@ -13,6 +14,7 @@ export default function RentalBagDrawer({
   onBrowse,
   onClose,
 }) {
+  const attempt = useRef(null);
   const [busy, pending] = useState(false);
   const [error, fail] = useState('');
   const [receipt, done] = useState('');
@@ -25,19 +27,49 @@ export default function RentalBagDrawer({
       onClose();
     }
   }
-  const sum = (key) => items.reduce((total, p) => total + p[key], 0);
+  const totals = orderAmounts(items);
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
     pending(true);
     fail('');
     try {
-      const order = await request('orders', {
+      const payload = {
         demo: settings.demo,
         ...Object.fromEntries(new FormData(e.currentTarget)),
-        items: items.map(({ piece: _piece, ...line }) => line),
+        items: items.map(
+          ({ id, set, mode, date, days, ids, fee, deposit }) => ({
+            id,
+            set,
+            mode,
+            date,
+            days,
+            ids,
+            fee,
+            deposit,
+          }),
+        ),
+      };
+      const serialized = JSON.stringify(payload);
+      if (attempt.current?.serialized !== serialized)
+        attempt.current = {
+          serialized,
+          requestId:
+            crypto.randomUUID?.() ??
+            [4, 2, 2, 2, 6]
+              .map((n) =>
+                Array.from(crypto.getRandomValues(new Uint8Array(n)), (byte) =>
+                  byte.toString(16).padStart(2, '0'),
+                ).join(''),
+              )
+              .join('-'),
+        };
+      const order = await request('orders', {
+        ...payload,
+        requestId: attempt.current.requestId,
       });
-      done(order.id);
+      attempt.current = null;
+      done(order);
       onClearBag();
     } catch (err) {
       fail(err.message);
@@ -52,7 +84,8 @@ export default function RentalBagDrawer({
       {receipt ? (
         <>
           <h2>Order received</h2>
-          <p className="note">Reference {receipt}</p>
+          <p className="note">Reference {receipt.id}</p>
+          <p>Order total {money(receipt.total / 100)}</p>
           <p className="note">
             {settings.demo
               ? 'Test order saved.'
@@ -114,15 +147,16 @@ export default function RentalBagDrawer({
               ))}
               <div className="sums">
                 <div className="sum-line">
-                  Items <span>{money(sum('fee'))}</span>
+                  Items <span>{money(totals.fees / 100)}</span>
                 </div>
-                {sum('deposit') > 0 && (
+                {totals.deposit / 100 > 0 && (
                   <div className="sum-line">
-                    Refundable deposits <span>{money(sum('deposit'))}</span>
+                    Refundable deposits{' '}
+                    <span>{money(totals.deposit / 100)}</span>
                   </div>
                 )}
                 <div className="sum-line total">
-                  Total <span>{money(sum('total'))}</span>
+                  Total <span>{money(totals.total / 100)}</span>
                 </div>
               </div>
               <form onSubmit={submit}>

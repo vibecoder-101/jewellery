@@ -1,7 +1,7 @@
 import { useShop } from '../useShop';
 import { useRef } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
-import { CURATED_EDITS } from '../data/catalog';
+import { cardPhoto, CURATED_EDITS } from '../data/catalog';
 
 export default function CategoryStripAndEdits({ onApplyEditFilter }) {
   const { products } = useShop();
@@ -40,25 +40,16 @@ export default function CategoryStripAndEdits({ onApplyEditFilter }) {
         </div>
       </div>
       <div className="edit-rail" ref={track}>
-        {CURATED_EDITS.map((edit, i) => (
-          <button
-            key={edit.id}
-            onClick={() => {
-              onApplyEditFilter(edit.filter);
-              requestAnimationFrame(() =>
-                document.getElementById('catalog').scrollIntoView(),
-              );
-            }}
-          >
+        {CURATED_EDITS.filter((edit) =>
+          products.some((p) => p.category === edit.id),
+        ).map((edit) => (
+          <button key={edit.id} onClick={() => onApplyEditFilter(edit.id)}>
             <div className="editorial-photo">
               <img
                 loading="lazy"
-                src={
-                  products.find(
-                    (p) =>
-                      p.id === ['ab-07', 'ab-04', 'ab-06', 'ab-05', 'ab-08'][i],
-                  )?.image || products[0]?.image
-                }
+                src={cardPhoto(
+                  products.find((p) => p.category === edit.id).image,
+                )}
                 alt=""
               />
             </div>

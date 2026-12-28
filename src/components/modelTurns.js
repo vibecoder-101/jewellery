@@ -1,14 +1,7 @@
-﻿import { Group } from 'three';
+import { Group } from 'three';
 
 // Model bounds and the square camera width used for each 6 × 4 turn sheet.
-const bounds = {
-  2: [6.723, 3.773, 7.608],
-  3: [6.324, 6.416, 7.208],
-  6: [5.109, 5.582, 7.497],
-  5: [4.325, 3.587, 3.838],
-  9: [5.396, 2.586, 2.889],
-  10: [4.899, 3.905, 4.178],
-};
+import bounds from './bounds.json';
 
 export function makeTurn(id, paired = false) {
   const [x, y, width] = bounds[id];

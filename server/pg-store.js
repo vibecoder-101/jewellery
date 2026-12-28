@@ -1,11 +1,13 @@
 import { Pool } from 'pg';
 import { attachDatabasePool } from '@vercel/functions';
-import samples from './samples.json' with { type: 'json' };
+import { catalogueUpdate } from './inventory.js';
 import {
   defaults,
   ensure,
   buildSnapshot,
-  validateAndBuildOrder,
+  prepareCheckout,
+  receipt,
+  updateOrder,
   validateProductPayload,
   validateSettingsPayload,
 } from './logic.js';
@@ -124,6 +126,11 @@ async function ensureSchemaAndSeed() {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
 
+        ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS payments JSONB NOT NULL DEFAULT '[]'::jsonb,
+          ADD COLUMN IF NOT EXISTS request_id TEXT,
+          ADD COLUMN IF NOT EXISTS fingerprint TEXT;
+        CREATE UNIQUE INDEX IF NOT EXISTS shop_checkout_idx ON shop_orders (demo,request_id) WHERE request_id IS NOT NULL;
+
         CREATE INDEX IF NOT EXISTS shop_orders_demo_created_idx
           ON shop_orders (demo, created_at DESC);
 
@@ -137,17 +144,34 @@ async function ensureSchemaAndSeed() {
         ALTER TABLE shop_orders ENABLE ROW LEVEL SECURITY;
       `);
 
-      const existing = await client.query(
-        'SELECT count(*)::int AS count FROM shop_settings WHERE id = $1',
-        ['shop'],
+      await client.query(
+        'CREATE TABLE IF NOT EXISTS closet_migrations (id TEXT PRIMARY KEY)',
       );
-      if (existing.rows[0].count === 0) {
+      await client.query(
+        'ALTER TABLE closet_migrations ENABLE ROW LEVEL SECURITY',
+      );
+      const applied = await client.query(
+        "INSERT INTO closet_migrations (id) VALUES ('client-catalogue-v1') ON CONFLICT DO NOTHING RETURNING id",
+      );
+      if (applied.rowCount) {
+        const settings =
+          (await client.query("SELECT data FROM shop_settings WHERE id='shop'"))
+            .rows[0]?.data || defaults;
+        const products = (
+          await client.query('SELECT data FROM shop_products')
+        ).rows.map((r) => r.data);
+        const { updated, retired, added } = catalogueUpdate(settings, products);
         await client.query(
-          'INSERT INTO shop_settings (id, data) VALUES ($1, $2::jsonb)',
-          ['shop', JSON.stringify(defaults)],
+          "INSERT INTO shop_settings(id,data) VALUES ('shop',$1::jsonb) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
+          [JSON.stringify(updated)],
         );
-        for (let i = 0; i < samples.length; i++) {
-          const p = samples[i];
+        for (const p of retired)
+          await client.query(
+            'UPDATE shop_products SET active=false,data=$1::jsonb WHERE id=$2',
+            [JSON.stringify({ ...p, active: false, retired: true }), p.id],
+          );
+        for (let i = 0; i < added.length; i++) {
+          const p = added[i];
           await client.query(
             `INSERT INTO shop_products (id, sku, position, active, data)
              VALUES ($1, $2, $3, $4, $5::jsonb)
@@ -164,19 +188,20 @@ async function ensureSchemaAndSeed() {
   await schemaReady;
 }
 
-async function readAll(client) {
+async function readAll(client, admin = true) {
   // Run sequentially so a single transaction Client never queues concurrent queries (pg@9 safe)
   const settingsRes = await client.query(
     'SELECT data FROM shop_settings WHERE id = $1',
     ['shop'],
   );
   const productsRes = await client.query(
-    'SELECT data FROM shop_products ORDER BY position ASC, created_at ASC',
+    "SELECT data FROM shop_products WHERE NOT (data ? 'retired') ORDER BY position ASC, created_at ASC",
   );
   const ordersRes = await client.query(
-    `SELECT id, demo, status, customer, contact, items, created_at
-     FROM shop_orders
+    `SELECT demo,status,items${admin ? ', id, customer, contact, created_at, request_id, fingerprint, payments' : ''}
+     FROM shop_orders WHERE demo = $1 ${admin ? '' : "AND status <> 'cancelled'"}
      ORDER BY created_at DESC`,
+    [settingsRes.rows[0]?.data.demo ?? true],
   );
   const settings = settingsRes.rows[0]?.data || defaults;
   const products = productsRes.rows.map((r) => r.data);
@@ -187,6 +212,9 @@ async function readAll(client) {
     customer: r.customer,
     contact: r.contact,
     items: r.items,
+    requestId: r.request_id,
+    fingerprint: r.fingerprint,
+    payments: r.payments,
     created:
       r.created_at instanceof Date
         ? r.created_at.toISOString()
@@ -197,7 +225,7 @@ async function readAll(client) {
 
 export async function pgSnapshot(admin = false) {
   await ensureSchemaAndSeed();
-  const { settings, products, orders } = await readAll(getPool());
+  const { settings, products, orders } = await readAll(getPool(), admin);
   return buildSnapshot(settings, products, orders, admin);
 }
 
@@ -205,11 +233,14 @@ export async function pgCreateOrder(body) {
   await ensureSchemaAndSeed();
   return withTransaction(async (client) => {
     const { settings, products, orders } = await readAll(client);
-    const current = buildSnapshot(settings, products, orders, false);
-    const order = validateAndBuildOrder(body, current.products, current.settings);
+    const { order, replay } = prepareCheckout(
+      body,
+      buildSnapshot(settings, products, orders, true),
+    );
+    if (replay) return receipt(order);
     await client.query(
-      `INSERT INTO shop_orders (id, demo, status, customer, contact, items, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz)`,
+      `INSERT INTO shop_orders (id, demo, status, customer, contact, items, created_at, request_id, fingerprint)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz,$8,$9)`,
       [
         order.id,
         order.demo,
@@ -218,9 +249,11 @@ export async function pgCreateOrder(body) {
         order.contact,
         JSON.stringify(order.items),
         order.created,
+        order.requestId,
+        order.fingerprint,
       ],
     );
-    return { id: order.id };
+    return receipt(order);
   });
 }
 
@@ -230,21 +263,13 @@ export async function pgManage(action, body) {
     const { settings, products, orders } = await readAll(client);
     const current = buildSnapshot(settings, products, orders, true);
 
-    if (action === 'status') {
-      const order = current.orders.find((o) => o.id === body.id);
-      ensure(
-        order &&
-          ['pending', 'confirmed'].includes(order.status) &&
-          ['confirmed', 'completed', 'cancelled'].includes(body.status),
-        'This order cannot be changed.',
-        409,
-      );
-      order.status = body.status;
+    if (action === 'status' || action === 'payment') {
+      const order = updateOrder(current.orders, action, body);
       await client.query(
         `UPDATE shop_orders
-         SET status = $2, updated_at = now()
+         SET status = $2, payments=$3::jsonb, updated_at = now()
          WHERE id = $1`,
-        [order.id, order.status],
+        [order.id, order.status, JSON.stringify(order.payments || [])],
       );
     } else if (action === 'product') {
       const product = validateProductPayload(body, current.products);
@@ -285,6 +310,17 @@ export async function pgManage(action, body) {
     }
 
     const updated = await readAll(client);
-    return buildSnapshot(updated.settings, updated.products, updated.orders, true);
+    return buildSnapshot(
+      updated.settings,
+      updated.products,
+      updated.orders,
+      true,
+    );
   });
+}
+
+export async function closePostgres() {
+  await poolInstance?.end();
+  poolInstance = null;
+  schemaReady = null;
 }

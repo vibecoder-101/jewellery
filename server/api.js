@@ -89,7 +89,7 @@ export function installShop(server, preview = false) {
       if (path === '/sitemap.xml')
         return send(
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-            ['/', ...products.map(productPath)]
+            ['/', '/catalogue', ...products.map(productPath)]
               .map(
                 (page) => '<url><loc>' + escapeHtml(base + page) + '</loc></url>',
               )
@@ -155,7 +155,7 @@ export function installShop(server, preview = false) {
         'text/html; charset=utf-8',
       );
     } catch (e) {
-      res.statusCode = e.status || 400;
+      res.statusCode = e.status || (e instanceof SyntaxError ? 400 : 500);
       send({
         error: e.status
           ? e.message
