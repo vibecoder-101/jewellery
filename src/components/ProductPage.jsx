@@ -1,12 +1,15 @@
-import Brand from './Brand';
+import PiecePhoto from './PiecePhoto';
+import WishlistButton from './WishlistButton';
 import { useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   ArrowLeft,
-  Heart,
+  Info,
   MessageCircle,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import { useShop } from '../useShop';
 import { RentalDates } from './HouseDialog';
@@ -27,6 +30,7 @@ export default function ProductPage({
   initialMode,
   initialSet,
   onAddToBag,
+  accountReady,
   saved,
   onSave,
   onSelectPiece,
@@ -113,13 +117,7 @@ export default function ProductPage({
         <div className="detail-copy">
           <div className="piece-heading">
             <p className="label">{piece.craft}</p>
-            <button
-              aria-pressed={saved}
-              aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-              onClick={onSave}
-            >
-              <Heart size={22} fill={saved ? 'currentColor' : 'none'} />
-            </button>
+            <WishlistButton saved={saved} onToggle={onSave} />
           </div>
           <h1 tabIndex={-1}>
             {set
@@ -171,9 +169,8 @@ export default function ProductPage({
                 <div className="set-items">
                   {line.ids.map((id, i) => (
                     <div key={id}>
-                      <img
+                      <PiecePhoto
                         src={products.find((p) => p.id === id).image}
-                        alt=""
                       />
                       {line.names[i]}
                     </div>
@@ -204,21 +201,19 @@ export default function ProductPage({
           )}
           <button
             className="action"
-            disabled={!line.open || !valid}
+            disabled={!line.open || !valid || !accountReady}
             onClick={() => {
               onAddToBag({ ...line, piece: { ...piece, image: cover } });
             }}
           >
-            {!valid
-              ? 'Choose a valid date'
-              : renting
-                ? 'Add rental to bag'
-                : 'Add purchase to bag'}{' '}
+            {!valid ? 'Choose a valid date' : 'Add to cart'}{' '}
             <span>{money(line.total)}</span>
             <ArrowRight size={18} />
           </button>
           {settings.demo && (
-            <p className="demo-note">Sample prices &middot; Test orders only</p>
+            <p className="demo-note">
+              <Info size={15} /> Sample DKK prices &middot; Test orders only
+            </p>
           )}
           {valid && (
             <a
@@ -251,15 +246,17 @@ export default function ProductPage({
                     key={p.id}
                     onClick={() => onSelectPiece(p, mode)}
                   >
-                    <img src={p.image} alt="" />
-                    {p.name} ↗
+                    <PiecePhoto src={p.image} />
+                    <span>{p.name}</span> <ArrowUpRight size={17} />
                   </button>
                 ))}
             </div>
           )}
           <div className="piece-notes">
             <details>
-              <summary>Piece details</summary>
+              <summary>
+                Piece details <ChevronDown size={18} />
+              </summary>
               <dl>
                 {[
                   ['Style', piece.subcategory],
@@ -281,7 +278,9 @@ export default function ProductPage({
               </dl>
             </details>
             <details>
-              <summary>Rentals &amp; returns</summary>
+              <summary>
+                Rentals &amp; returns <ChevronDown size={18} />
+              </summary>
               <p>{settings.rental}</p>
               <p>{settings.refund}</p>
               <p>{settings.returns}</p>
@@ -295,7 +294,7 @@ export default function ProductPage({
           <h2>Complete the look</h2>
           {matches.map((item) => (
             <a key={item.id} href={productPath(item)}>
-              <img src={item.image} alt="" loading="lazy" />
+              <PiecePhoto src={item.image} sizes="clamp(110px, 12vw, 210px)" />
               <div>
                 <span className="label">{item.craft}</span>
                 <h3>{item.name}</h3>
@@ -307,12 +306,6 @@ export default function ProductPage({
           ))}
         </section>
       )}
-      <footer className="piece-footer">
-        <Brand footer />
-        <a href="#process">How it works</a>
-        <a href="#contact">Contact us</a>
-        <a href="#terms">Terms &amp; conditions</a>
-      </footer>
     </main>
   );
 }

@@ -1,6 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { catalogueUpdate } from './inventory.js';
+import { cartKey, checkoutCart } from './accounts.js';
+import { acceptNotification } from './webhook.js';
 import {
+  changeCategories,
   defaults,
   ensure,
   buildSnapshot,
@@ -60,29 +63,82 @@ export function openStore(file) {
     const products = list('product').filter((p) => !p.retired);
     return buildSnapshot(settings, products, orders, admin);
   }
-  function create(body) {
+  const lookup = db.prepare('SELECT data FROM records WHERE kind=? AND id=?');
+  const readPrivate = (id) =>
+    JSON.parse(lookup.get('private', id)?.data ?? 'null');
+  function changePrivate(id, fn) {
     return atomic(() => {
-      const { order, replay } = prepareCheckout(body, snapshot(true));
+      const next = fn(readPrivate(id));
+      if (next === null)
+        db.prepare("DELETE FROM records WHERE kind='private' AND id=?").run(id);
+      else put('private', id, next);
+      return next;
+    });
+  }
+  function notify(event) {
+    return atomic(() => {
+      const order = JSON.parse(
+        lookup.get('order', event.orderId)?.data ?? 'null',
+      );
+      const key = 'event:' + event.demo + ':' + event.eventId;
+      const binding = 'payment:' + event.demo + ':' + event.paymentId;
+      const result = acceptNotification(
+        order,
+        event,
+        readPrivate(key),
+        readPrivate(binding),
+      );
+      put('private', key, event);
+      put('private', binding, event.orderId);
+      put('order', order.id, order);
+      return result;
+    });
+  }
+  function create(body, owner = null) {
+    return atomic(() => {
+      const { order, replay } = prepareCheckout(body, snapshot(true), owner);
+      if (owner && !replay) {
+        const key = cartKey(owner, body.demo);
+        put('private', key, checkoutCart(readPrivate(key), body));
+      }
       if (!replay) put('order', order.id, order);
       return receipt(order);
     });
   }
   function manage(action, b) {
     return atomic(() => {
-      const { products, orders } = snapshot(true);
+      const { products, orders, settings } = snapshot(true);
       if (action === 'status' || action === 'payment') {
         const order = updateOrder(orders, action, b);
         put('order', order.id, order);
       } else if (action === 'product') {
-        const product = validateProductPayload(b, products);
+        const product = validateProductPayload(
+          b,
+          products,
+          settings.categories,
+        );
         put('product', product.id, product);
+      } else if (action === 'category') {
+        put('settings', 'shop', changeCategories(settings, products, b));
       } else if (action === 'settings') {
-        put('settings', 'shop', validateSettingsPayload(b));
+        put('settings', 'shop', validateSettingsPayload(b, settings));
       } else {
         ensure(false, 'Unknown action.', 404);
       }
       return snapshot(true);
     });
   }
-  return { snapshot, create, manage, close: () => db.close() };
+  return {
+    history: (owner, demo) =>
+      list('order')
+        .reverse()
+        .filter((o) => o.owner === owner && o.demo === demo),
+    snapshot,
+    create,
+    manage,
+    notify,
+    readPrivate,
+    changePrivate,
+    close: () => db.close(),
+  };
 }

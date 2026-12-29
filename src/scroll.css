@@ -1,0 +1,126 @@
+/* Use the viewport's own timeline. Unsupported browsers keep a static layout. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and
+    (animation-range: entry 0% entry 160px) {
+    /* Keep the masthead's layout fixed while the seal and navigation settle. */
+    @media (min-width: 761px) {
+      .mast,
+      .mast > nav,
+      .mast > .brand-home {
+        animation: mast-settle linear both;
+        animation-timeline: scroll(root block);
+        animation-range: 0px 104px;
+      }
+      .mast > nav {
+        animation-name: nav-settle;
+      }
+      .mast > .brand-home {
+        animation-name: seal-settle;
+      }
+    }
+    @keyframes mast-settle {
+      to {
+        transform: translateY(-10px);
+      }
+    }
+    @keyframes nav-settle {
+      to {
+        transform: translateY(5px);
+      }
+    }
+    @keyframes seal-settle {
+      to {
+        transform: translateY(5px) scale(0.8864);
+      }
+    }
+
+    .campaign {
+      view-timeline-name: --campaign;
+    }
+    .campaign-art {
+      animation: campaign-depth linear both;
+      animation-timeline: --campaign;
+      animation-range: exit 0% exit 100%;
+    }
+    @keyframes campaign-depth {
+      to {
+        transform: translateY(9%);
+      }
+    }
+
+    /* Move category captions separately so the masked velvet photos do not
+       need to be composited again for each scroll position. */
+    :is(
+      .section-heading,
+      .edit-rail h3,
+      .feature-portrait,
+      .feature-copy h2,
+      .feature-stage,
+      .showcase h2,
+      #process li,
+      .styling,
+      #heritage > div,
+      .information > div,
+      .products article,
+      .piece-notes,
+      .piece-matches,
+      .footer-grid
+    ) {
+      animation: scroll-reveal cubic-bezier(0.2, 0.65, 0.35, 1) both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry min(180px, 23svh);
+    }
+    .feature-portrait,
+    .feature-stage,
+    #heritage > div {
+      --travel: 26px;
+      animation-range-end: entry min(300px, 36svh);
+    }
+    .products article {
+      --travel: 10px;
+      --start-opacity: 0.78;
+    }
+    .showcase-stage {
+      animation: stage-rise ease-out both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 60%;
+    }
+    @keyframes stage-rise {
+      from {
+        transform: translateY(18px);
+      }
+      to {
+        transform: none;
+      }
+    }
+    @media (min-width: 761px) {
+      .arrival-rail a {
+        animation: scroll-reveal ease-out both;
+        animation-timeline: view(block);
+        animation-range: entry 0% entry min(210px, 26svh);
+      }
+      .edit-rail button:nth-child(2) h3,
+      :is(.arrival-rail a, #process li):nth-child(2) {
+        animation-range-start: entry 18px;
+      }
+      .edit-rail button:nth-child(3) h3,
+      :is(.arrival-rail a, #process li):nth-child(3) {
+        animation-range-start: entry 36px;
+      }
+      .edit-rail button:nth-child(4) h3,
+      #process li:nth-child(4) {
+        animation-range-start: entry 54px;
+      }
+    }
+    @keyframes scroll-reveal {
+      from {
+        opacity: var(--start-opacity, 0.58);
+        transform: translateY(var(--travel, 16px));
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+}

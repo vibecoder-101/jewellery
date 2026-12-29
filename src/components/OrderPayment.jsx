@@ -1,4 +1,4 @@
-﻿import { formatDKK } from '../data/catalog';
+import { formatDKK } from '../data/catalog';
 import { settlement } from '../data/settlement';
 
 const actions = {
@@ -32,16 +32,30 @@ export default function OrderPayment({ order, busy, onRecord }) {
           <strong>{label}</strong>
           {held > 0 && <> · {formatDKK(held / 100)} deposit</>}
         </span>
-        {action && (
-          <button
-            type="button"
-            className="adm-btn"
-            disabled={busy}
-            onClick={record}
-          >
-            {actions[action]} · {formatDKK(amount / 100)}
-          </button>
+        {order.pendingEvents?.length > 0 && (
+          <small>
+            {order.pendingEvents
+              .map((e) =>
+                e.type === 'deposit'
+                  ? 'Deposit return pending'
+                  : 'Full refund pending',
+              )
+              .join(', ')}
+            . Awaiting payment or order update.
+          </small>
         )}
+        {action &&
+          !order.pendingEvents?.length &&
+          !order.payments?.some((e) => e.method === 'adapter') && (
+            <button
+              type="button"
+              className="adm-btn"
+              disabled={busy}
+              onClick={record}
+            >
+              {actions[action]} · {formatDKK(amount / 100)}
+            </button>
+          )}
       </div>
       {order.payments?.length > 0 && (
         <details>
@@ -50,6 +64,7 @@ export default function OrderPayment({ order, busy, onRecord }) {
             <div className="adm-payment-row" key={event.type}>
               <span>
                 {past[event.type]} · {formatDKK(event.amount / 100)}
+                {event.paymentId && <small> / {event.paymentId}</small>}
               </span>
               <time dateTime={event.recordedAt}>
                 {new Date(event.recordedAt).toLocaleString('en-DK', {

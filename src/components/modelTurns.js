@@ -10,6 +10,7 @@ export function makeTurn(id, paired = false) {
   const pivot = new Group();
   let offset = 0,
     angle = 0;
+  pivot.userData.isReady = () => image.complete;
   pivot.userData.paint = (ctx) => {
     if (!image.complete || !image.naturalWidth) return;
     const d = image.naturalWidth / 6;
@@ -59,6 +60,11 @@ export function turnRenderer(canvas) {
     setSize(w, h) {
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
+    },
+    ready(scene) {
+      return scene.children.every(
+        (child) => child.userData.isReady?.() ?? true,
+      );
     },
     render(scene) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);

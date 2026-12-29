@@ -1,4 +1,5 @@
 import { suites } from '../src/components/pairings.js';
+import { reconcile } from './reconcile.js';
 import { settlement, orderAmounts } from '../src/data/settlement.js';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
@@ -151,6 +152,10 @@ function gallery(p) {
     : [photos[0], portrait, ...photos.slice(1)];
 }
 export function buildSnapshot(settings, rawProducts, rawOrders, admin = false) {
+  settings = {
+    ...settings,
+    categories: settings.categories ?? CATEGORIES.slice(1),
+  };
   const orders = rawOrders
     .filter((order) => (order.demo ?? true) === settings.demo)
     .slice();
@@ -183,32 +188,35 @@ export function buildSnapshot(settings, rawProducts, rawOrders, admin = false) {
 }
 
 // Check retries inside the inventory transaction, before checking availability.
-export function prepareCheckout(body, snapshot) {
+export function prepareCheckout(body, snapshot, owner = null) {
   const { requestId } = body;
-  let fingerprint;
-  if (requestId !== undefined) {
+  ensure(
+    body.termsAccepted === true,
+    'Please agree to the terms and conditions.',
+  );
+  ensure(
+    typeof requestId === 'string' &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestId),
+    'Invalid checkout reference.',
+  );
+  ensure(
+    body.demo === snapshot.settings.demo,
+    'Shop mode changed. Refresh and check your order.',
+    409,
+  );
+  const fingerprint = createHash('sha256')
+    .update(JSON.stringify(body))
+    .digest('hex');
+  const previous = snapshot.orders.find((o) => o.requestId === requestId);
+  if (previous) {
     ensure(
-      typeof requestId === 'string' &&
-        /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestId),
-      'Invalid checkout reference.',
-    );
-    ensure(
-      body.demo === snapshot.settings.demo,
-      'Shop mode changed. Refresh and check your order.',
+      (previous.owner ?? null) === owner &&
+        previous.fingerprint === fingerprint &&
+        previous.status !== 'cancelled',
+      'Checkout reference already used. Review the order before retrying.',
       409,
     );
-    fingerprint = createHash('sha256')
-      .update(JSON.stringify(body))
-      .digest('hex');
-    const previous = snapshot.orders.find((o) => o.requestId === requestId);
-    if (previous) {
-      ensure(
-        previous.fingerprint === fingerprint && previous.status !== 'cancelled',
-        'Checkout reference already used. Review the order before retrying.',
-        409,
-      );
-      return { order: previous, replay: true };
-    }
+    return { order: previous, replay: true };
   }
   const order = validateAndBuildOrder(
     body,
@@ -216,7 +224,7 @@ export function prepareCheckout(body, snapshot) {
     snapshot.settings,
   );
   return {
-    order: { ...order, requestId, fingerprint, payments: [] },
+    order: { ...order, owner, requestId, fingerprint, payments: [] },
     replay: false,
   };
 }
@@ -234,8 +242,24 @@ export function updateOrder(orders, action, body) {
       'This order cannot be changed.',
       409,
     );
+    ensure(
+      !order.pendingEvents?.some(
+        (e) =>
+          (e.type === 'refund' && body.status === 'completed') ||
+          (e.type === 'deposit' && body.status === 'cancelled'),
+      ),
+      'Pending payment event conflicts with this change.',
+      409,
+    );
     order.status = body.status;
+    reconcile(order);
   } else {
+    ensure(
+      !order.pendingEvents?.length &&
+        !order.payments?.some((p) => p.method === 'adapter'),
+      'This payment is managed by the payment adapter.',
+      409,
+    );
     const summary = settlement(order);
     ensure(
       action === 'payment' &&
@@ -263,7 +287,8 @@ export function validateAndBuildOrder(body, products, settings) {
   const contact = text(body.contact, 150);
   ensure(
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) ||
-      /^\+?[0-9 ()-]{7,25}$/.test(contact),
+      (/^\+?[0-9 ()-]{7,25}$/.test(contact) &&
+        /^\d{7,15}$/.test(contact.replace(/\D/g, ''))),
     'Enter a phone number or email.',
   );
   ensure(
@@ -285,6 +310,12 @@ export function validateAndBuildOrder(body, products, settings) {
   const byId = new Map(working.map((p) => [p.id, p]));
 
   for (const entry of body.items) {
+    ensure(
+      entry &&
+        typeof entry.id === 'string' &&
+        (entry.mode !== 'buy' || (entry.days === 1 && entry.date === '')),
+      'Invalid order line.',
+    );
     const { id, set, mode, date, days } = entry;
     ensure(
       ['buy', 'rent'].includes(mode) &&
@@ -336,7 +367,54 @@ export function validateAndBuildOrder(body, products, settings) {
   };
 }
 
-export function validateProductPayload(b, products) {
+export function changeCategories(settings, products, body) {
+  const categories = settings.categories ?? CATEGORIES.slice(1);
+  const existing = categories.find((c) => c.id === body.id);
+  ensure(!body.id || existing, 'Category missing.', 409);
+  ensure(
+    body.remove === undefined || typeof body.remove === 'boolean',
+    'Invalid category action.',
+  );
+  if (body.remove) {
+    ensure(
+      existing &&
+        existing.id.startsWith('cat-') &&
+        !products.some((p) => p.category === existing.id),
+      'Only empty custom categories can be removed.',
+      409,
+    );
+    return {
+      ...settings,
+      categories: categories.filter((c) => c !== existing),
+    };
+  }
+  const label = text(body.label, 48).replace(/\s+/g, ' ');
+  ensure(
+    !categories.some(
+      (c) => c !== existing && c.label.toLowerCase() === label.toLowerCase(),
+    ) &&
+      ![
+        'all',
+        'view all',
+        'all jewellery',
+        'wishlist',
+        'short harams',
+        'long harams',
+        'necklace sets',
+        'combo sets',
+      ].includes(label.toLowerCase()),
+    'Category name already in use.',
+    409,
+  );
+  return {
+    ...settings,
+    categories: existing
+      ? categories.map((c) => (c === existing ? { ...c, label } : c))
+      : [...categories, { id: 'cat-' + randomUUID(), label }],
+  };
+}
+
+export function validateProductPayload(b, products, categories = CATEGORIES) {
   const old = products.find((p) => p.id === b.id);
   ensure(!b.id || old, 'Product missing.');
   const id = old?.id || randomUUID();
@@ -348,21 +426,30 @@ export function validateProductPayload(b, products) {
     'SKU already exists.',
   );
   ensure(
-    CATEGORIES.some((c) => c.id === b.category && c.id !== 'all'),
+    categories.some((c) => c.id === b.category && c.id !== 'all'),
     'Select a category.',
   );
   ensure(
     Array.isArray(b.members) &&
+      b.members.length <= 30 &&
+      new Set(b.members).size === b.members.length &&
       b.members.every((m) => m !== id && products.some((p) => p.id === m)),
     'Check the set contents.',
   );
-  ensure(Array.isArray(b.occasion), 'Check occasions.');
+  ensure(
+    typeof b.active === 'boolean' && typeof b.bestseller === 'boolean',
+    'Check product visibility.',
+  );
+  ensure(
+    Array.isArray(b.occasion) && b.occasion.length <= 40,
+    'Check occasions.',
+  );
   const rates = Object.fromEntries(
     RENTAL_TIERS.map((t) => [t.id, money(b.rates?.[t.id], 0.01)]),
   );
   const images = b.photos ?? [b.image];
   ensure(
-    Array.isArray(images) && images.length > 0,
+    Array.isArray(images) && images.length > 0 && images.length <= 30,
     'Add at least one product photo.',
   );
   const photos = [...new Set(images.map(photo))];
@@ -371,7 +458,7 @@ export function validateProductPayload(b, products) {
     sku,
     name: text(b.name),
     story: text(b.story, 2000),
-    origin: text(b.origin, 120, false),
+    origin: text(b.origin ?? '', 120, false),
     region: text(b.region),
     category: b.category,
     subcategory: text(b.subcategory),
@@ -391,8 +478,9 @@ export function validateProductPayload(b, products) {
   };
 }
 
-export function validateSettingsPayload(b) {
-  const s = {};
+export function validateSettingsPayload(b, settings = {}) {
+  ensure(typeof b.demo === 'boolean', 'Choose a valid shop mode.');
+  const s = { categories: settings.categories ?? CATEGORIES.slice(1) };
   for (const k of Object.keys(defaults)) {
     s[k] =
       k === 'demo'

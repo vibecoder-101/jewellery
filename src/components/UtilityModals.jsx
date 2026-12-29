@@ -1,13 +1,9 @@
+import PiecePhoto from './PiecePhoto';
 import { useShop } from '../useShop';
 import React, { useState } from 'react';
 import HouseDialog, { RentalDates } from './HouseDialog';
 import { Search, ArrowRight } from 'lucide-react';
-import {
-  today,
-  cardPhoto,
-  whatsapp,
-  checkPieceAvailability,
-} from '../data/catalog';
+import { today, whatsapp, checkPieceAvailability } from '../data/catalog';
 
 export function EventDateModal({ isOpen, onClose, ...dates }) {
   const { products: JEWELLERY_CATALOG } = useShop();
@@ -130,7 +126,7 @@ export function ConsultationModal({ isOpen, onClose }) {
 
 export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
   const [query, setQuery] = useState('');
-  const { products: JEWELLERY_CATALOG } = useShop();
+  const { products: JEWELLERY_CATALOG, settings } = useShop();
   if (!isOpen) return null;
   const results = JEWELLERY_CATALOG.filter((p) =>
     [
@@ -139,7 +135,7 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
       p.story,
       p.craft,
       p.region,
-      p.category,
+      settings.categories.find((c) => c.id === p.category)?.label,
       p.subcategory,
       p.origin,
       ...p.occasion,
@@ -179,7 +175,7 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
             onSelectPiece(p);
           }}
         >
-          <img src={cardPhoto(p.image)} alt="" />
+          <PiecePhoto src={p.image} />
           <span>
             {p.name}
             <small>{p.craft}</small>

@@ -40,12 +40,26 @@ export default function useStoreNavigation(products) {
       return;
     const link = event.target.closest('a');
     const url = link?.getAttribute('href');
-    if (url === '#catalog' || url === '/catalogue') {
+    if (url === '/account' || url === '/cart') {
+      event.preventDefault();
+      navigate(url);
+    } else if (url === '#catalog' || url === '/catalogue') {
       event.preventDefault();
       resetCatalogue();
     } else if (url?.startsWith('#') && page.path !== '/') {
       event.preventDefault();
       navigate('/' + url);
+    } else if (url?.startsWith('#')) {
+      const target = document.getElementById(url.slice(1));
+      if (!target) return;
+      // Native hash navigation also fires popstate, which would run instant
+      // history restoration halfway through the browser's smooth scroll.
+      event.preventDefault();
+      if (location.hash !== url) {
+        history.replaceState({ ...history.state, scroll: window.scrollY }, '');
+        history.pushState(null, '', url);
+      }
+      target.scrollIntoView({ block: 'start', behavior: 'auto' });
     } else if (url?.startsWith('/product/')) {
       event.preventDefault();
       navigate(url);
@@ -70,11 +84,16 @@ export default function useStoreNavigation(products) {
       document.querySelector('.piece-page h1')?.focus({ preventScroll: true });
   }, [page]);
   useLayoutEffect(() => {
-    document.title = piece
-      ? piece.name + ' | Indian jewellery in Denmark | Aabharana Closet'
-      : page.path === '/catalogue'
-        ? 'Jewellery Catalogue | Aabharana Closet'
-        : 'Aabharana Closet | Indian Jewellery Rental & Sales in Denmark';
+    document.title =
+      page.path === '/account'
+        ? 'My account | Aabharana Closet'
+        : page.path === '/cart'
+          ? 'My cart | Aabharana Closet'
+          : piece
+            ? piece.name + ' | Indian jewellery in Denmark | Aabharana Closet'
+            : page.path === '/catalogue'
+              ? 'Jewellery Catalogue | Aabharana Closet'
+              : 'Aabharana Closet | Indian Jewellery Rental & Sales in Denmark';
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) canonical.href = location.origin + page.path;
     const schema = document.querySelector('script[type="application/ld+json"]');
@@ -85,6 +104,8 @@ export default function useStoreNavigation(products) {
       : 'Rent or buy Indian bridal jewellery in Denmark. Browse necklaces, jhumkas and complete wedding sets with one-day rentals and prices in DKK.';
   }, [piece, page.path]);
   return {
+    path: page.path,
+    navigate,
     catalogue: page.path === '/catalogue',
     category: page.category,
     piece,

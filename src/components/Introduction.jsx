@@ -47,7 +47,7 @@ export default function Introduction() {
           { opacity: 1, transform: 'scale(1)', offset: 0.48 },
           { opacity: 1, transform: 'scale(1)' },
         ],
-        { duration: 1530, easing: 'linear' },
+        { duration: 1150, easing: 'linear' },
       ).finished;
       if (!active) return;
       const target = document.querySelector('.mast .brand-home img');
@@ -57,7 +57,7 @@ export default function Introduction() {
       const x = end.left + end.width / 2 - start.left - start.width / 2;
       const y = end.top + end.height / 2 - start.top - start.height / 2;
       const timing = {
-        duration: 820,
+        duration: 620,
         easing: 'cubic-bezier(.65,0,.18,1)',
         fill: 'forwards',
       };

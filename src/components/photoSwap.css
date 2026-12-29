@@ -1,0 +1,31 @@
+.photo-outgoing {
+  position: absolute;
+  inset: 0;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+.photo-waiting {
+  opacity: 0;
+}
+.photo-outgoing.leaving {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo-entering {
+    animation: photo-entering 240ms ease-out;
+  }
+  .photo-outgoing.leaving {
+    animation: photo-leaving 220ms ease-out;
+  }
+  @keyframes photo-entering {
+    from {
+      opacity: 0;
+      transform: translateX(5px);
+    }
+  }
+  @keyframes photo-leaving {
+    from {
+      opacity: 1;
+    }
+  }
+}

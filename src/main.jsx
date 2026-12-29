@@ -11,6 +11,8 @@ import App from './App.jsx';
 import Introduction from './components/Introduction';
 import './product.css';
 import './intro.css';
+import './interactions.css';
+import './scroll.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

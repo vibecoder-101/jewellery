@@ -42,6 +42,19 @@ export default function HouseDialog({ name, onClose, variant = '', children }) {
   );
 }
 
+export function RentalPeriodButtons({ rentalTier, setRentalTier }) {
+  return RENTAL_TIERS.map(({ id }) => (
+    <button
+      key={id}
+      type="button"
+      aria-pressed={rentalTier === id}
+      onClick={() => setRentalTier(id)}
+    >
+      {id === 1 ? '1 day' : id + ' days'}
+    </button>
+  ));
+}
+
 export function RentalDates({
   eventDate,
   setEventDate,
@@ -63,16 +76,10 @@ export function RentalDates({
       <fieldset>
         <legend>Rental period</legend>
         <div>
-          {RENTAL_TIERS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={t.id === rentalTier}
-              onClick={() => setRentalTier(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+          <RentalPeriodButtons
+            rentalTier={rentalTier}
+            setRentalTier={setRentalTier}
+          />
         </div>
       </fieldset>
     </div>

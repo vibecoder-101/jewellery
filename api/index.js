@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { put } from '@vercel/blob';
+import { account, checkoutOwner } from '../server/accounts.js';
+import { verifyNotification } from '../server/webhook.js';
 import {
   ensure,
   detectImageExt,
@@ -14,6 +16,8 @@ import {
   pgSnapshot,
   pgCreateOrder,
   pgManage,
+  accountStore,
+  pgNotify,
 } from '../server/pg-store.js';
 import { productPath, available } from '../src/data/catalog.js';
 
@@ -47,8 +51,11 @@ function getBaseUrl(req) {
   if (process.env.CLOSET_URL) {
     return new URL(process.env.CLOSET_URL).origin;
   }
-  const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
-  const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
+  const proto = (req.headers['x-forwarded-proto'] || 'https')
+    .split(',')[0]
+    .trim();
+  const host =
+    req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
   return new URL(`${proto}://${host}`).origin;
 }
 
@@ -94,11 +101,7 @@ export default async function handler(req, res) {
       const admin = path.startsWith('/api/admin');
       if (admin) {
         const expectedKey = process.env.CLOSET_ADMIN_KEY || '';
-        ensure(
-          expectedKey,
-          'Admin access is not configured.',
-          503,
-        );
+        ensure(expectedKey, 'Admin access is not configured.', 503);
         ensure(
           isValidAdminKey(req.headers.authorization, expectedKey),
           'Invalid admin key.',
@@ -106,11 +109,16 @@ export default async function handler(req, res) {
         );
       }
 
-      if (req.method === 'GET' && (path === '/api/shop' || path === '/api/admin')) {
+      if (
+        req.method === 'GET' &&
+        (path === '/api/shop' || path === '/api/admin')
+      ) {
         const data = await pgSnapshot(admin);
         return send(data);
       }
 
+      if (path === '/api/account' && req.method === 'GET')
+        return send(await account(req, res, 'me', null, accountStore));
       ensure(req.method === 'POST', 'Method not allowed.', 405);
 
       if (path === '/api/admin/photo') {
@@ -132,17 +140,34 @@ export default async function handler(req, res) {
       }
 
       ensure(
-        req.headers['content-type']?.split(';')[0].trim() === 'application/json',
+        req.headers['content-type']?.split(';')[0].trim() ===
+          'application/json',
         'Expected JSON.',
       );
+      if (path === '/api/payments/webhook') {
+        const raw = await readBody(req, MAX_JSON_BYTES);
+        return send(await pgNotify(verifyNotification(raw, req.headers)));
+      }
       const body =
         req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)
           ? req.body
           : JSON.parse((await readBody(req, MAX_JSON_BYTES)).toString('utf8'));
-      ensure(body && typeof body === 'object', 'Invalid request.');
+      ensure(
+        body && typeof body === 'object' && !Array.isArray(body),
+        'Invalid request.',
+      );
+      if (path.startsWith('/api/account/'))
+        return send(
+          await account(req, res, path.slice(13), body, accountStore),
+        );
 
       if (path === '/api/orders') {
-        return send(await pgCreateOrder(body));
+        return send(
+          await pgCreateOrder(
+            body,
+            await checkoutOwner(req, body, accountStore),
+          ),
+        );
       }
 
       if (admin) {
@@ -200,10 +225,14 @@ export default async function handler(req, res) {
       };
       let html = await readIndexTemplate(base);
       html = html
-        .replace(/<title>.*?<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
+        .replace(
+          /<title>.*?<\/title>/,
+          () => `<title>${escapeHtml(title)}</title>`,
+        )
         .replace(
           /<meta name="description"[^>]*>/,
-          () => `<meta name="description" content="${escapeHtml(piece.story.slice(0, 160))}">`,
+          () =>
+            `<meta name="description" content="${escapeHtml(piece.story.slice(0, 160))}">`,
         )
         .replace(
           '</head>',

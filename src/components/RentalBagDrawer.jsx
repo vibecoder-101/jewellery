@@ -1,3 +1,4 @@
+import PiecePhoto from './PiecePhoto';
 import { orderAmounts } from '../data/settlement';
 import { useState, useRef } from 'react';
 import { Trash2, ArrowRight } from 'lucide-react';
@@ -7,6 +8,8 @@ import { useShop } from '../useShop';
 import { Terms } from './StoreInfo';
 
 export default function RentalBagDrawer({
+  page,
+  customer,
   isOpen,
   items,
   onRemoveItem,
@@ -28,14 +31,18 @@ export default function RentalBagDrawer({
     }
   }
   const totals = orderAmounts(items);
+  const blocked =
+    busy || !customer.ready || customer.saving || items.some((i) => i.stale);
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
+    if (blocked) return;
     pending(true);
     fail('');
     try {
       const payload = {
+        ...customer.credentials(),
         demo: settings.demo,
+        termsAccepted: e.currentTarget.elements.terms.checked,
         ...Object.fromEntries(new FormData(e.currentTarget)),
         items: items.map(
           ({ id, set, mode, date, days, ids, fee, deposit }) => ({
@@ -70,7 +77,8 @@ export default function RentalBagDrawer({
       });
       attempt.current = null;
       done(order);
-      onClearBag();
+      if (page) window.scrollTo({ top: 0, behavior: 'instant' });
+      await onClearBag();
     } catch (err) {
       fail(err.message);
     } finally {
@@ -78,9 +86,9 @@ export default function RentalBagDrawer({
       pending(false);
     }
   }
-  return (
-    <HouseDialog name="shopping bag" variant="bag-panel" onClose={close}>
-      <p className="label">Aabharana Closet</p>
+  const content = (
+    <>
+      {!page && <p className="label">Aabharana Closet</p>}
       {receipt ? (
         <>
           <h2>Order received</h2>
@@ -92,111 +100,182 @@ export default function RentalBagDrawer({
               : 'Your items are held pending confirmation. Payment and handover will be arranged directly.'}{' '}
             No payment has been taken.
           </p>
+          {page && customer.user && (
+            <a href="/account" className="under">
+              My account
+            </a>
+          )}
           <button className="action" onClick={close}>
             Done
           </button>
         </>
       ) : (
         <>
-          <h2>Your bag</h2>
-          {!items.length ? (
-            <button
-              className="action"
-              onClick={() => {
-                close();
-                onBrowse();
-              }}
-            >
-              Explore collection <ArrowRight size={18} />
-            </button>
+          {page ? (
+            <h1>
+              Your <em>cart</em>
+            </h1>
+          ) : (
+            <h2>Your cart</h2>
+          )}
+          {customer.error && <p role="alert">{customer.error}</p>}
+          {!customer.ready ? (
+            <p>Loading cart…</p>
           ) : (
             <>
-              {items.map((item, i) => (
-                <div className="bag-item" key={i}>
-                  <img src={item.piece.image} alt="" />
-                  <div>
-                    <h3>{item.names.join(' + ')}</h3>
-                    {item.mode === 'buy' ? (
-                      <small>Direct purchase</small>
-                    ) : (
-                      <>
-                        <small>
-                          Rental · {item.date} · {item.days}{' '}
-                          {item.days === 1 ? 'day' : 'days'}
-                        </small>
-                        <small>
-                          Return{' '}
-                          {getRentalWindow(item.date, item.days).returnDate}
-                        </small>
-                        <small>Refundable deposit {money(item.deposit)}</small>
-                      </>
-                    )}
-                    <strong>{money(item.fee)}</strong>
-                  </div>
+              {!items.length ? (
+                <>
+                  <p className="cart-empty">
+                    Your cart is empty. Choose a piece to rent or keep.
+                  </p>
                   <button
-                    disabled={busy}
+                    className="action"
                     onClick={() => {
-                      fail('');
-                      onRemoveItem(i);
+                      close();
+                      if (!page) onBrowse();
                     }}
-                    aria-label="Remove item"
                   >
-                    <Trash2 size={17} />
+                    Explore collection <ArrowRight size={18} />
                   </button>
-                </div>
-              ))}
-              <div className="sums">
-                <div className="sum-line">
-                  Items <span>{money(totals.fees / 100)}</span>
-                </div>
-                {totals.deposit / 100 > 0 && (
-                  <div className="sum-line">
-                    Refundable deposits{' '}
-                    <span>{money(totals.deposit / 100)}</span>
+                </>
+              ) : (
+                <>
+                  <div className="cart-layout">
+                    <div className="cart-lines">
+                      {items.map((item, i) => (
+                        <div className="bag-item" key={i}>
+                          {item.piece ? (
+                            <PiecePhoto src={item.piece.image} sizes="150px" />
+                          ) : (
+                            <span />
+                          )}
+                          <div>
+                            <h3>{item.names.join(' + ')}</h3>
+                            {item.stale && (
+                              <p role="alert">
+                                Availability or pricing has changed. Remove this
+                                item and select it again.
+                              </p>
+                            )}
+                            {item.mode === 'buy' ? (
+                              <small>Direct purchase</small>
+                            ) : (
+                              <>
+                                <small>
+                                  Rental · {item.date} · {item.days}{' '}
+                                  {item.days === 1 ? 'day' : 'days'}
+                                </small>
+                                <small>
+                                  Return{' '}
+                                  {
+                                    getRentalWindow(item.date, item.days)
+                                      .returnDate
+                                  }
+                                </small>
+                                <small>
+                                  Refundable deposit {money(item.deposit)}
+                                </small>
+                              </>
+                            )}
+                            <strong>{money(item.fee)}</strong>
+                          </div>
+                          <button
+                            disabled={busy}
+                            onClick={() => {
+                              fail('');
+                              onRemoveItem(i);
+                            }}
+                            aria-label="Remove item"
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                        </div>
+                      ))}
+                      {page ? (
+                        <a className="under" href="/catalogue">
+                          Continue shopping
+                        </a>
+                      ) : (
+                        <a className="under" href="/cart" onClick={close}>
+                          View full cart
+                        </a>
+                      )}
+                    </div>
+                    <aside className="cart-summary">
+                      {page && <h2>Order summary</h2>}
+                      <div className="sums">
+                        <div className="sum-line">
+                          Items <span>{money(totals.fees / 100)}</span>
+                        </div>
+                        {totals.deposit / 100 > 0 && (
+                          <div className="sum-line">
+                            Refundable deposits{' '}
+                            <span>{money(totals.deposit / 100)}</span>
+                          </div>
+                        )}
+                        <div className="sum-line total">
+                          Total <span>{money(totals.total / 100)}</span>
+                        </div>
+                      </div>
+                      <form onSubmit={submit}>
+                        <label>
+                          Your name
+                          <input
+                            required
+                            maxLength="100"
+                            name="customer"
+                            defaultValue={customer.user?.name}
+                            autoComplete="name"
+                          />
+                        </label>
+                        <label>
+                          Phone or email
+                          <input
+                            required
+                            maxLength="150"
+                            name="contact"
+                            defaultValue={
+                              customer.user?.phone || customer.user?.email
+                            }
+                          />
+                        </label>
+                        <Terms />
+                        <label>
+                          <input type="checkbox" name="terms" required /> I
+                          agree to the terms and conditions.
+                        </label>
+                        <p>
+                          {settings.demo
+                            ? 'Test orders reserve sample stock.'
+                            : 'Payment and handover are arranged after confirmation.'}{' '}
+                          No online payment.
+                        </p>
+                        {error && <p role="alert">{error}</p>}
+                        <button disabled={blocked} className="action">
+                          {busy
+                            ? 'Saving…'
+                            : settings.demo
+                              ? 'Place test order'
+                              : 'Place order'}
+                        </button>
+                      </form>
+                    </aside>
                   </div>
-                )}
-                <div className="sum-line total">
-                  Total <span>{money(totals.total / 100)}</span>
-                </div>
-              </div>
-              <form onSubmit={submit}>
-                <label>
-                  Your name
-                  <input
-                    required
-                    maxLength="100"
-                    name="customer"
-                    autoComplete="name"
-                  />
-                </label>
-                <label>
-                  Phone or email
-                  <input required maxLength="150" name="contact" />
-                </label>
-                <Terms />
-                <label>
-                  <input type="checkbox" required /> I agree to the terms and
-                  conditions.
-                </label>
-                <p>
-                  {settings.demo
-                    ? 'Test orders reserve sample stock.'
-                    : 'Payment and handover are arranged after confirmation.'}{' '}
-                  No online payment.
-                </p>
-                {error && <p role="alert">{error}</p>}
-                <button disabled={busy} className="action">
-                  {busy
-                    ? 'Saving…'
-                    : settings.demo
-                      ? 'Place test order'
-                      : 'Place order'}
-                </button>
-              </form>
+                </>
+              )}
             </>
           )}
         </>
       )}
+    </>
+  );
+  return page ? (
+    <main className="client-page">
+      <section className="client-shell cart-page">{content}</section>
+    </main>
+  ) : (
+    <HouseDialog name="shopping bag" variant="bag-panel" onClose={close}>
+      {content}
     </HouseDialog>
   );
 }

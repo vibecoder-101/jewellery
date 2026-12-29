@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core';
 import { writeFileSync } from 'node:fs';
 import { suites } from '../src/components/pairings.js';
+const previewsOnly = process.argv.includes('--previews-only');
 // Bake a lightweight, draggable fallback for devices without WebGL from the same models.
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -12,8 +13,8 @@ try {
   const bounds = {};
   for (const { main, pair } of suites)
     for (const id of [main, pair]) {
-      const { size, url } = await p.evaluate(
-        async ({ id, paired }) => {
+      const { size, url, preview } = await p.evaluate(
+        async ({ id, paired, previewsOnly }) => {
           const module = '/src/components/pieces.js';
           const src = await (await fetch(module)).text();
           const T = await import(
@@ -27,8 +28,8 @@ try {
           const d = paired ? 296 : 544;
           const width = Math.max(x, y, model.size.z) * 1.12;
           const canvas = document.createElement('canvas');
-          canvas.width = d * 6;
-          canvas.height = d * 4;
+          canvas.width = previewsOnly ? d : d * 6;
+          canvas.height = previewsOnly ? d : d * 4;
           const ctx = canvas.getContext('2d');
           const renderer = new T.WebGLRenderer({
             alpha: true,
@@ -41,7 +42,7 @@ try {
           scene.environment = studio();
           const key = new T.DirectionalLight(0xfff1dd, 1.54);
           const edge = new T.DirectionalLight(0xffce87, 2.4);
-          key.position.set(1, 3, 4);
+          key.position.set(1.6, 3, 4);
           edge.position.set(-4, 2, -2);
           scene.add(
             key,
@@ -54,12 +55,17 @@ try {
           camera.position.z = 1100;
           camera.far = 2400;
           camera.updateProjectionMatrix();
-          for (let i = 0; i < 24; i++) {
+          let preview;
+          for (let i = 0; i < (previewsOnly ? 1 : 24); i++) {
             const a = (i * Math.PI) / 12;
             if (paired) model.spread(0, a);
             else model.pivot.rotation.y = a;
             model.update(0, 0, 0);
             renderer.render(scene, camera);
+            if (i === 0)
+              preview = renderer.domElement
+                .toDataURL('image/webp', 0.92)
+                .split(',')[1];
             ctx.drawImage(
               renderer.domElement,
               d * (i % 6),
@@ -71,19 +77,31 @@ try {
           renderer.dispose();
           return {
             size: [x, y, width].map((n) => +n.toFixed(4)),
-            url: canvas.toDataURL('image/webp', 0.93).split(',')[1],
+            preview,
+            url: previewsOnly
+              ? null
+              : canvas.toDataURL('image/webp', 0.93).split(',')[1],
           };
         },
-        { id, paired: id === pair },
+        { id, paired: id === pair, previewsOnly },
+      );
+      writeFileSync(
+        'public/turns/' + id + '-front.webp',
+        Buffer.from(preview, 'base64'),
       );
       bounds[id] = size;
-      writeFileSync('public/turns/' + id + '.webp', Buffer.from(url, 'base64'));
+      if (!previewsOnly)
+        writeFileSync(
+          'public/turns/' + id + '.webp',
+          Buffer.from(url, 'base64'),
+        );
       console.log(id, size);
     }
-  writeFileSync(
-    'src/components/bounds.json',
-    JSON.stringify(bounds, null, 2) + '\n',
-  );
+  if (!previewsOnly)
+    writeFileSync(
+      'src/components/bounds.json',
+      JSON.stringify(bounds, null, 2) + '\n',
+    );
 } finally {
   await browser.close();
 }

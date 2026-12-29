@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 const Canvas = lazy(() => import('./CollectionCanvas'));
 
-export default function CollectionView({ piece, ...controls }) {
+export default function CollectionView({ piece, fallback, ...controls }) {
   const photo = (
     <img
       src={piece.image}
@@ -11,13 +11,8 @@ export default function CollectionView({ piece, ...controls }) {
   );
 
   return (
-    <Suspense fallback={photo}>
-      <Canvas
-        id={piece.id}
-        label={piece.name + ' · 3D study'}
-
-        {...controls}
-      />
+    <Suspense fallback={fallback ?? photo}>
+      <Canvas id={piece.id} label={piece.name + ' · 3D study'} {...controls} />
     </Suspense>
   );
 }

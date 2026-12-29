@@ -1,11 +1,17 @@
+import PiecePhoto from './PiecePhoto';
+import WishlistButton from './WishlistButton';
 import { useShop } from '../useShop';
-import { useLayoutEffect, useRef } from 'react';
+import { useState } from 'react';
+import { RentalPeriodButtons } from './HouseDialog';
 import './catalogue.css';
-import { CalendarDays, ChevronDown, Heart } from 'lucide-react';
 import {
-  cardPhoto,
-  CATEGORIES,
-  RENTAL_TIERS,
+  CalendarDays,
+  CalendarClock,
+  ChevronDown,
+  Info,
+  SlidersHorizontal,
+} from 'lucide-react';
+import {
   checkPieceAvailability,
   formatDKK,
   formatShortDate,
@@ -30,12 +36,12 @@ function Filter({ label, value, options, change }) {
   );
 }
 export default function RentalCatalog({
+  groups,
   items,
   entries,
   sub,
   setSub,
   wishlistOnly,
-
   selectedOccasion,
   setSelectedOccasion,
   selectedCategory,
@@ -52,105 +58,142 @@ export default function RentalCatalog({
   onResetFilters,
 }) {
   const { products, settings } = useShop();
-  const categories = useRef(null);
-  useLayoutEffect(() => {
-    const row = categories.current;
-    const active = row.querySelector('[aria-pressed="true"]');
-    if (active)
-      row.scrollLeft =
-        active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
-  }, [selectedCategory]);
-  const filtered =
-    sub !== 'All' ||
-    wishlistOnly ||
-    selectedOccasion !== 'All' ||
-    selectedCategory !== 'all' ||
-    onlyAvailable;
+  const filterCount = [
+    sub !== 'All',
+    selectedOccasion !== 'All',
+    onlyAvailable,
+  ].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(filterCount > 0);
+  const collections = settings.categories.filter(
+    (c) =>
+      !groups.some((g) => g.id === c.id) &&
+      products.some((p) => p.category === c.id),
+  );
+  const subcategories = [...new Set(entries.map((p) => p.subcategory))];
+  const filtered = filterCount > 0 || selectedCategory !== 'all';
   return (
     <section id="catalog" className="page-block">
-      <div className="section-heading">
-        <div>
-          <div className="label">
-            Aabharana Closet &nbsp; / &nbsp; Rent or buy
-          </div>
-          <h1>
-            {wishlistOnly ? (
-              'Your wishlist'
-            ) : (
-              <>
-                Jewellery <em>catalogue</em>
-              </>
-            )}
-          </h1>
-        </div>
-        <div className="dates">
-          <button onClick={onOpenDateModal}>
-            <CalendarDays size={17} />
-            {formatShortDate(eventDate) || 'Choose date'}
-            <ChevronDown size={14} />
-          </button>
-          {RENTAL_TIERS.map((t) => (
-            <button
-              key={t.id}
-              aria-pressed={rentalTier === t.id}
-              onClick={() => setRentalTier(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {settings.demo && (
-        <p className="demo-note">Sample DKK prices · Test orders only</p>
-      )}
-      <div className="category-nav" ref={categories}>
-        {[
-          CATEGORIES[0],
-          { id: 'combos', label: 'Combo sets' },
-          ...CATEGORIES.slice(1).filter((c) =>
-            products.some((p) => p.category === c.id),
-          ),
-        ].map((c) => (
-          <button
-            key={c.id}
-            aria-pressed={selectedCategory === c.id}
-
-            onClick={() => onSelectCategory(c.id)}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-      <div className="sort-row">
-        <Filter
-          label="All subcategories"
-          value={sub}
-          options={[...new Set(entries.map((p) => p.subcategory))]}
-          change={setSub}
-        />
-
-        <Filter
-          label="All occasions"
-          value={selectedOccasion}
-          options={[...new Set(entries.flatMap((p) => p.occasion))]}
-          change={setSelectedOccasion}
-        />
-        <label>
-          <input
-            type="checkbox"
-            checked={onlyAvailable}
-            onChange={(e) => setOnlyAvailable(e.target.checked)}
-          />{' '}
-          Available only
-        </label>
-        {filtered && (
-          <button className="under" onClick={onResetFilters}>
-            Reset
-          </button>
+      <div className="catalogue-heading">
+        <h1>
+          {wishlistOnly ? (
+            'Your wishlist'
+          ) : (
+            <>
+              Jewellery <em>catalogue</em>
+            </>
+          )}
+        </h1>
+        {settings.demo && (
+          <p className="demo-note">
+            <Info size={15} /> Sample DKK prices &middot; Test orders only
+          </p>
         )}
-        <span aria-live="polite">
-          {items.length} {items.length === 1 ? 'piece' : 'pieces'}
-        </span>
+      </div>
+      <div
+        className="catalogue-tools"
+        role="group"
+        aria-label="Rental dates and jewellery filters"
+      >
+        <div className="dates">
+          <div className="event-choice">
+            <span>Event date</span>
+            <button
+              onClick={onOpenDateModal}
+              aria-haspopup="dialog"
+              aria-label={
+                'Event date, ' + (formatShortDate(eventDate) || 'Choose date')
+              }
+            >
+              <CalendarDays size={17} />
+              {formatShortDate(eventDate) || 'Choose date'}
+              <ChevronDown size={14} />
+            </button>
+          </div>
+          <div className="period-choice">
+            <span>Rental period</span>
+            <div role="group" aria-label="Rental period">
+              <RentalPeriodButtons
+                rentalTier={rentalTier}
+                setRentalTier={setRentalTier}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="catalogue-browse">
+          <label className="select-wrap">
+            <select
+              aria-label="Browse jewellery"
+              value={selectedCategory}
+              onChange={(e) => onSelectCategory(e.target.value)}
+            >
+              {wishlistOnly && <option value="wishlist">Your wishlist</option>}
+              <option value="all">All jewellery</option>
+              {groups.length > 0 && (
+                <optgroup label="Shop by category">
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {collections.length > 0 && (
+                <optgroup label="Shop by collection">
+                  {collections.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            <ChevronDown size={16} />
+          </label>
+          <span className="piece-count" aria-live="polite">
+            {items.length} {items.length === 1 ? 'piece' : 'pieces'}
+          </span>
+          <button
+            className="filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="catalogue-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal size={16} /> Filters
+            {filterCount > 0 && ' (' + filterCount + ')'}
+          </button>
+        </div>
+        <div id="catalogue-filters" data-expanded={filtersOpen}>
+          <div className="sort-row">
+            {(subcategories.length > 1 || sub !== 'All') && (
+              <Filter
+                label="All subcategories"
+                value={sub}
+                options={subcategories}
+                change={setSub}
+              />
+            )}
+
+            <Filter
+              label="All occasions"
+              value={selectedOccasion}
+              options={[...new Set(entries.flatMap((p) => p.occasion))]}
+              change={setSelectedOccasion}
+            />
+            {filtered && (
+              <button className="under" onClick={onResetFilters}>
+                Reset
+              </button>
+            )}
+          </div>
+          <label className="available-filter">
+            <input
+              type="checkbox"
+              checked={onlyAvailable}
+              onChange={(e) => setOnlyAvailable(e.target.checked)}
+            />
+            Available only
+          </label>
+        </div>
       </div>
       {items.length === 0 ? (
         <div className="no-results">
@@ -172,7 +215,11 @@ export default function RentalCatalog({
               rentalTier,
             );
 
+            const rent = formatDKK(piece.rates[rentalTier]);
+            const buy = formatDKK(piece.sale);
             const saved = wishlist.includes(piece.id);
+            const reserved =
+              eventDate && !(piece.setOpen ?? availability.available);
             return (
               <article key={piece.id}>
                 <a
@@ -185,41 +232,54 @@ export default function RentalCatalog({
                     }
                   }}
                 >
-                  <div className="editorial-photo">
-                    <img
-                      loading={i < 4 ? 'eager' : 'lazy'}
-                      src={cardPhoto(piece.image)}
-                      alt={piece.name}
-                    />
-                    {eventDate &&
-                      !(piece.setOpen ?? availability.available) && (
-                        <span className="reserved">Reserved</span>
-                      )}
-                  </div>
+                  <PiecePhoto
+                    src={piece.image}
+                    alt={piece.name}
+                    loading={i < 4 ? 'eager' : 'lazy'}
+                    sizes="(max-width: 900px) 44vw, (max-width: 1100px) 29vw, min(22vw, 400px)"
+                  />
                   <p className="product-type">
-                    {piece.craft}{' '}
-                    {piece.members.length > 0 && !piece.completeSet && (
-                      <span> &middot; Set available</span>
+                    {reserved ? (
+                      <strong>
+                        <CalendarClock size={14} /> Reserved
+                      </strong>
+                    ) : (
+                      <>
+                        {piece.craft}
+                        {piece.members.length > 0 && !piece.completeSet && (
+                          <span> &middot; Set available</span>
+                        )}
+                      </>
                     )}
                   </p>
                   <h3>{piece.name}</h3>
                 </a>
                 <div className="modes">
-                  <button onClick={() => onOpenInspector(piece)}>
-                    Rent <strong>{formatDKK(piece.rates[rentalTier])}</strong>
+                  <button
+                    aria-label={
+                      'Rent ' +
+                      piece.name +
+                      ' for ' +
+                      rentalTier +
+                      (rentalTier === 1 ? ' day, ' : ' days, ') +
+                      rent
+                    }
+                    onClick={() => onOpenInspector(piece)}
+                  >
+                    Rent <strong>{rent}</strong>
                   </button>
-                  <button onClick={() => onOpenInspector(piece, 'buy')}>
-                    Buy <strong>{formatDKK(piece.sale)}</strong>
+                  <button
+                    aria-label={'Buy ' + piece.name + ', ' + buy}
+                    onClick={() => onOpenInspector(piece, 'buy')}
+                  >
+                    Buy <strong>{buy}</strong>
                   </button>
                 </div>
-                <button
-                  className="save"
-                  aria-pressed={saved}
-                  aria-label={saved ? 'Remove from saved' : 'Save piece'}
-                  onClick={() => onToggleWishlist(piece.id)}
-                >
-                  <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
-                </button>
+                <WishlistButton
+                  name={piece.name}
+                  saved={saved}
+                  onToggle={() => onToggleWishlist(piece.id)}
+                />
               </article>
             );
           })}

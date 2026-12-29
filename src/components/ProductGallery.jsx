@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import HouseDialog from './HouseDialog';
+import PhotoSwap from './PhotoSwap';
 import './gallery.css';
 
 export default function ProductGallery({ piece }) {
@@ -61,8 +62,7 @@ export default function ProductGallery({ piece }) {
               }
             }}
           >
-            <img
-              key={photos[index]}
+            <PhotoSwap
               draggable={false}
               onLoad={(e) => {
                 const img = e.currentTarget;

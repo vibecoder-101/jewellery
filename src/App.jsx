@@ -1,32 +1,46 @@
 import React, { useState, useMemo } from 'react';
-import { suites } from './components/pairings';
+import { hasPairing } from './components/pairings';
 import Navbar from './components/Navbar';
 import HeroSection from './components/HeroSection';
-import ScrollShowcase3D from './components/ScrollShowcase3D';
 import CategoryStripAndEdits from './components/CategoryStripAndEdits';
 import RentalCatalog from './components/RentalCatalog';
 import HeritageAndProcess from './components/HeritageAndProcess';
 import ProductPage from './components/ProductPage';
 import useStoreNavigation from './useStoreNavigation';
 import RentalBagDrawer from './components/RentalBagDrawer';
+import AccountPage from './components/AccountPage';
+import { useCustomer } from './useCustomer';
+import './customer.css';
 import {
   EventDateModal,
   ConsultationModal,
   SearchOverlay,
 } from './components/UtilityModals';
 import {
-  comboListings,
+  shoppingGroups,
   checkPieceAvailability,
   addDays,
   today,
 } from './data/catalog';
 import { useShop } from './useShop';
 import { Highlights } from './components/StoreInfo';
+
+// Touch browsers can defer :active until release. Implicit pointer capture
+// delivers up/cancel to the original target, including when a swipe scrolls.
+function reflectTouch(event) {
+  if (!event.isPrimary || event.pointerType !== 'touch') return;
+  event.target
+    .closest('button:enabled, a[href]')
+    ?.toggleAttribute('data-touch-press', event.type === 'pointerdown');
+}
+
 export default function App() {
   const { products, settings } = useShop();
   const [sub, setSub] = useState('All');
   const {
     catalogue,
+    path,
+    navigate,
     category: selectedCategory,
     piece,
     mode,
@@ -34,16 +48,7 @@ export default function App() {
     followLink,
     browse,
   } = useStoreNavigation(products);
-  const showModels = suites.every((s) =>
-    products.some((p) => p.id === s.main && p.model),
-  );
-  const HERO_SLIDES = [
-    null,
-    products.find((p) => p.id === suites[0].main),
-    products.find((p) => p.id === suites[1].main),
-  ];
-  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
-
+  const featured = products.filter((p) => p.bestseller || hasPairing(p));
   // Rental-first global booking state
   const [eventDate, setEventDate] = useState(() => addDays(today(), 1));
   const [rentalTier, setRentalTier] = useState(1);
@@ -54,8 +59,10 @@ export default function App() {
   const showWishlistOnly = selectedCategory === 'wishlist';
 
   // User state
-  const [wishlist, setWishlist] = useState([]);
-  const [bagItems, setBagItems] = useState([]);
+  const customer = useCustomer(products, settings.demo);
+  const { wishlist, items: bagItems, toggle: handleToggleWishlist } = customer;
+  const cartPage = path === '/cart';
+  const profile = path === '/account';
 
   // Modals & Drawers
   const [dateModalOpen, setDateModalOpen] = useState(false);
@@ -63,25 +70,19 @@ export default function App() {
   const [bagOpen, setBagOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const entries = useMemo(
-    () =>
-      selectedCategory === 'combos'
-        ? comboListings(products, eventDate, rentalTier)
-        : products.filter((item) =>
-            showWishlistOnly
-              ? wishlist.includes(item.id)
-              : selectedCategory === 'all' ||
-                item.category === selectedCategory,
-          ),
-    [
-      products,
-      eventDate,
-      rentalTier,
-      selectedCategory,
-      wishlist,
-      showWishlistOnly,
-    ],
+  const groups = useMemo(
+    () => shoppingGroups(products, eventDate, rentalTier, settings.categories),
+    [products, eventDate, rentalTier, settings.categories],
   );
+  const entries = useMemo(() => {
+    if (showWishlistOnly)
+      return products.filter((item) => wishlist.includes(item.id));
+    if (selectedCategory === 'all') return products;
+    return (
+      groups.find((group) => group.id === selectedCategory)?.items ??
+      products.filter((item) => item.category === selectedCategory)
+    );
+  }, [products, groups, selectedCategory, wishlist, showWishlistOnly]);
   const filteredItems = useMemo(() => {
     return entries.filter((item) => {
       if (sub !== 'All' && item.subcategory !== sub) return false;
@@ -102,14 +103,8 @@ export default function App() {
     });
   }, [entries, sub, selectedOccasion, onlyAvailable, eventDate, rentalTier]);
 
-  const handleToggleWishlist = (id) => {
-    setWishlist((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
   const handleAddToBag = (entry) => {
-    setBagItems((prev) => [...prev, entry]);
+    customer.add(entry);
     setBagOpen(true);
   };
 
@@ -123,21 +118,35 @@ export default function App() {
   return (
     <div
       className="house"
+      onPointerDown={reflectTouch}
+      onPointerUp={reflectTouch}
+      onPointerCancel={reflectTouch}
       onClick={(event) => followLink(event, handleResetFilters)}
     >
       <Navbar
-        showModels={showModels}
+        groups={groups}
+        showSpotlight={featured.length > 0}
         eventDate={eventDate}
         onOpenDateModal={() => setDateModalOpen(true)}
         onOpenConsultation={() => setConsultationOpen(true)}
-        onOpenBag={() => setBagOpen(true)}
+        onOpenBag={() => navigate('/cart')}
         onOpenSearch={() => setSearchOpen(true)}
         onNavFilter={handleNavFilter}
         bagCount={bagItems.length}
         wishlistCount={wishlist.length}
       />
 
-      {piece ? (
+      {customer.error && (
+        <div className="client-error" role="alert">
+          {customer.error}{' '}
+          <button className="under" onClick={() => location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
+      {profile ? (
+        <AccountPage key={customer.user?.id || 'guest'} customer={customer} />
+      ) : cartPage ? null : piece ? (
         <ProductPage
           key={piece.id + location.search}
           piece={piece}
@@ -152,33 +161,36 @@ export default function App() {
           setRentalTier={setRentalTier}
           onSelectPiece={openPiece}
           onAddToBag={handleAddToBag}
+          accountReady={customer.ready}
           saved={wishlist.includes(piece.id)}
           onSave={() => handleToggleWishlist(piece.id)}
         />
+      ) : path.startsWith('/product/') ? (
+        <main className="client-page">
+          <div className="client-shell">
+            <h1>This piece is unavailable</h1>
+            <a className="under" href="/catalogue">
+              Browse jewellery
+            </a>
+          </div>
+        </main>
       ) : (
         <main className={catalogue ? 'catalogue-page' : undefined}>
           {!catalogue ? (
             <>
-              {' '}
               <HeroSection
-                heroPiece={HERO_SLIDES[heroSlideIdx]}
                 heroImage={settings.hero}
-                showModels={showModels}
-                slidesEnabled={!!(HERO_SLIDES[1] && HERO_SLIDES[2])}
                 onBrowse={handleResetFilters}
-                activeSlideIndex={HERO_SLIDES[heroSlideIdx] ? heroSlideIdx : 0}
-                onSelectHeroSlide={setHeroSlideIdx}
-                onOpenInspector={openPiece}
               />
-              {showModels && <ScrollShowcase3D onOpenInspector={openPiece} />}
-              <CategoryStripAndEdits onApplyEditFilter={handleNavFilter} />
-              <Highlights />
-              <a className="catalogue-link" href="/catalogue">
-                Explore the catalogue
-              </a>{' '}
+              <CategoryStripAndEdits
+                groups={groups}
+                onApplyEditFilter={handleNavFilter}
+              />
+              <Highlights featured={featured} />
             </>
           ) : (
             <RentalCatalog
+              groups={groups}
               entries={entries}
               sub={sub}
               setSub={setSub}
@@ -202,7 +214,7 @@ export default function App() {
           )}
 
           <HeritageAndProcess
-            showModels={showModels}
+            showSpotlight={featured.length > 0}
             footerOnly={catalogue}
             onFilterRegion={handleNavFilter}
             onOpenConsultation={() => setConsultationOpen(true)}
@@ -212,15 +224,31 @@ export default function App() {
 
       {/* Luxury Rental Bag Drawer */}
       <RentalBagDrawer
-        isOpen={bagOpen}
+        key={
+          (cartPage ? 'page' : 'drawer') +
+          (customer.user?.id || 'guest') +
+          settings.demo
+        }
+        page={cartPage}
+        customer={customer}
+        isOpen={cartPage || bagOpen}
         onBrowse={handleResetFilters}
         items={bagItems}
-        onClose={() => setBagOpen(false)}
-        onRemoveItem={(idx) =>
-          setBagItems((prev) => prev.filter((_, i) => i !== idx))
-        }
-        onClearBag={() => setBagItems([])}
+        onClose={() => {
+          setBagOpen(false);
+          if (cartPage) handleResetFilters();
+        }}
+        onRemoveItem={customer.remove}
+        onClearBag={customer.checkedOut}
       />
+      {(cartPage || profile || path.startsWith('/product/')) && (
+        <HeritageAndProcess
+          footerOnly
+          showSpotlight={featured.length > 0}
+          onFilterRegion={handleNavFilter}
+          onOpenConsultation={() => setConsultationOpen(true)}
+        />
+      )}
 
       {/* Event Date Picker Modal */}
       <EventDateModal

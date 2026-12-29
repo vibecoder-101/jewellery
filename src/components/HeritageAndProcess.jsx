@@ -1,7 +1,7 @@
 import Brand from './Brand';
 import { useShop } from '../useShop';
 import { StoreInfo } from './StoreInfo';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUp } from 'lucide-react';
 
 const steps = [
   [
@@ -22,12 +22,12 @@ const steps = [
   ],
 ];
 export default function HeritageAndProcess({
-  showModels,
+  showSpotlight,
   footerOnly,
   onFilterRegion,
   onOpenConsultation,
 }) {
-  const { settings } = useShop();
+  const { settings, products } = useShop();
   function browse(region) {
     onFilterRegion(region);
   }
@@ -35,26 +35,6 @@ export default function HeritageAndProcess({
     <>
       {!footerOnly && (
         <>
-          <section id="heritage">
-            <img
-              loading="lazy"
-              src={settings.heritage}
-              alt="Gold-tone Nakshi necklace and green bead jhumkas"
-            />
-            <div>
-              <div className="label">About us · Aabharana Closet</div>
-              <h2>
-                Jewellery with a sense <em>of place.</em>
-              </h2>
-              <p>{settings.about}</p>
-              <button onClick={() => browse('jadavu')}>
-                Jadavu &amp; Kemp <ArrowUpRight size={17} />
-              </button>
-              <button onClick={() => browse('pearl')}>
-                Pearl Nakshi jewellery <ArrowUpRight size={17} />
-              </button>
-            </div>
-          </section>
           <section id="process" className="page-block">
             <div className="label">Renting with Aabharana Closet</div>
             <h2>How it works</h2>
@@ -80,6 +60,20 @@ export default function HeritageAndProcess({
               </button>
             </div>
           </section>
+          <section id="heritage">
+            <img
+              loading="lazy"
+              src={settings.heritage}
+              alt="Gold-tone Nakshi necklace and green bead jhumkas"
+            />
+            <div>
+              <div className="label">About us · Aabharana Closet</div>
+              <h2>
+                Jewellery with a sense <em>of place.</em>
+              </h2>
+              <p>{settings.about}</p>
+            </div>
+          </section>
           <StoreInfo />
         </>
       )}
@@ -88,29 +82,50 @@ export default function HeritageAndProcess({
           <Brand footer />
           <div>
             <h4>Collections</h4>
-            <button onClick={() => browse('jadavu')}>Jadavu &amp; Kemp</button>
-            <button onClick={() => browse('pearl')}>Pearl Nakshi</button>
-            <button onClick={() => browse('victorian')}>
-              Victorian Nakshi
-            </button>
+            {settings.categories
+              .filter((c) => products.some((p) => p.category === c.id))
+              .slice(-3)
+              .map((c) => (
+                <button key={c.id} onClick={() => browse(c.id)}>
+                  {c.label}
+                </button>
+              ))}
+            <a href="/catalogue">View all jewellery</a>
           </div>
           <div>
             <h4>Client care</h4>
             <a href="#process">Rentals & returns</a>
-            {showModels && <a href="#craft-flow">Pairings in 3D</a>}
+            {showSpotlight && <a href="#bestsellers">In the spotlight</a>}
             <button onClick={onOpenConsultation}>Private styling</button>
           </div>
           <div>
             <h4>Aabharana Closet</h4>
             <a href="#heritage">About us</a>
-            <a href="#contact">Contact us</a>
-            <a href="#reviews">Customer reviews</a>
+            <a href="/account">My account</a>
+            <a href="/cart">My cart</a>
+            {(settings.email || settings.whatsapp) && (
+              <a href="#contact">Contact us</a>
+            )}
+            {settings.reviews.trim() && <a href="#reviews">Customer reviews</a>}
             <a href="#terms">Terms & conditions</a>
           </div>
         </div>
         <div className="colophon">
           © 2026 Aabharana Closet{' '}
-          <a href={footerOnly ? '/catalogue' : '#top'}>Back to top ↑</a>
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({
+                top: 0,
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+                  ? 'instant'
+                  : 'smooth',
+              });
+            }}
+          >
+            Back to top <ArrowUp size={15} />
+          </a>
         </div>
       </footer>
     </>

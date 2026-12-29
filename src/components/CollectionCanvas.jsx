@@ -1,10 +1,32 @@
 import { use, useEffect, useRef, useState } from 'react';
 import * as T from 'three';
+import { turnMotion } from './turnMotion';
 import { pairingScene } from './pairingScene';
 import { makePiece, ready } from './pieces';
 
 import { studio } from './studio';
 import { makeTurn, turnRenderer } from './modelTurns';
+
+// If a second switch interrupts the fade, keep the blend already on screen.
+function captureView(outgoing, surface) {
+  const ctx = outgoing.getContext('2d');
+  if (outgoing.width === surface.width && outgoing.height === surface.height) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.globalAlpha = Number(outgoing.style.opacity);
+    ctx.fillRect(0, 0, outgoing.width, outgoing.height);
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.globalAlpha = Number(surface.style.opacity);
+    ctx.drawImage(surface, 0, 0);
+    ctx.restore();
+  } else {
+    outgoing.width = surface.width;
+    outgoing.height = surface.height;
+    ctx.drawImage(surface, 0, 0);
+  }
+  outgoing.style.opacity = '1';
+}
+
 export default function CollectionCanvas(props) {
   const loaded = use(ready);
   const [turns, setTurns] = useState(!loaded);
@@ -15,14 +37,15 @@ export default function CollectionCanvas(props) {
 function Stage({
   turns,
   id,
-
   zoom = 1,
   turn = 0,
-  progress,
+  paired,
   onFail,
   label,
+  onReady,
 }) {
   const canvas = useRef(null);
+  const snapshot = useRef(null);
   const studioRef = useRef(null);
   const controls = useRef({ zoom, turn });
   useEffect(() => {
@@ -68,16 +91,15 @@ function Stage({
     const { renderer, scene, camera, key } = studioRef.current;
     const surface = canvas.current;
     const create = turns ? makeTurn : makePiece;
-    const gallery = progress
-      ? pairingScene(scene, surface, progress, create)
-      : null;
+    const gallery = paired ? pairingScene(scene, id, create) : null;
     const main = gallery ? null : create(id);
     if (main) scene.add(main.pivot);
-    let width, height, scale;
+    let width, height, scale, staticFrame;
     function resize() {
       width = surface.clientWidth;
       height = surface.clientHeight;
       if (!width || !height) return;
+      staticFrame = null;
       renderer.setSize(width, height, false);
       Object.assign(camera, {
         left: -width / 2,
@@ -97,99 +119,100 @@ function Stage({
     const observer = new ResizeObserver(resize);
     observer.observe(surface);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let movingPair = false,
-      earYaw = 0,
-      earRotation = 0;
-    let pointer = null,
-      x = 0,
-      y = 0,
-      yaw = 0,
-      pitch = 0,
-      rot = 0,
-      tilt = 0,
-      speed = 0,
-      mag = 1;
-    function down(e) {
-      surface.setPointerCapture(e.pointerId);
-      movingPair = gallery?.isEar(e.offsetX, e.offsetY);
-      pointer = e.pointerId;
-      x = e.clientX;
-      y = e.clientY;
-      speed = 0;
-    }
-    function move(e) {
-      if (pointer !== e.pointerId) return;
-      const delta = (e.clientX - x) * 0.011;
-      if (movingPair) earYaw += delta;
-      else yaw += delta;
-      speed = T.MathUtils.clamp(delta, -0.09, 0.09);
-      if (!movingPair)
-        pitch = T.MathUtils.clamp(pitch + (e.clientY - y) * 0.009, -1.45, 1.45);
-      x = e.clientX;
-      y = e.clientY;
-    }
-    function end() {
-      pointer = null;
-    }
-    const handlers = {
-      pointerdown: down,
-      pointermove: move,
-      lostpointercapture: end,
-      pointercancel: end,
-      webglcontextlost: () => onFail(true),
-    };
-    for (const [event, fn] of Object.entries(handlers))
-      surface.addEventListener(event, fn);
+    const motion = turnMotion(surface, gallery);
+    const outgoing = snapshot.current;
+    const fail = () => onFail(true);
+    surface.addEventListener('webglcontextlost', fail);
     const inModal = !!surface.closest('[role="dialog"]');
     let raf,
+      resumeTimer,
+      last,
       start,
-      last = 0,
-      disposed = false;
+      time = 0,
+      mag = 1,
+      disposed = false,
+      visible = false;
+    function resume() {
+      last = null;
+      if (!disposed && visible) raf = requestAnimationFrame(draw);
+    }
+    function pauseDuringScroll() {
+      if (!visible) return;
+      cancelAnimationFrame(raf);
+      clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(resume, 110);
+    }
+    if (paired)
+      window.addEventListener('scroll', pauseDuringScroll, { passive: true });
+    const fromPreview = !!onReady && outgoing?.width === 1;
+    if (fromPreview) onReady(false);
     function draw(now) {
       raf = requestAnimationFrame(draw);
-      start ??= now;
       if (!inModal && document.body.style.overflow === 'hidden') return;
-      const dt = Math.min(48, now - last) / 16.67;
+      if (turns && !renderer.ready(scene)) return;
+      const dt =
+        last == null
+          ? 1 / 60
+          : Math.max(0.001, Math.min(0.048, (now - last) / 1000));
       last = now;
       const still = reduced.matches;
-      const time = still ? 0 : (now - start) * 0.001;
-      const enter = still ? 0 : Math.max(0, 1 - time / 1.7) ** 2;
-
-      if (pointer === null && !still) {
-        speed *= 0.86 ** dt;
-        if (movingPair) earYaw += speed * dt;
-        else yaw += speed * dt;
-      }
-      const ease = still ? 1 : 1 - 0.83 ** dt;
-      rot += (yaw + controls.current.turn * Math.PI - rot) * ease;
-      tilt += (pitch - tilt) * ease;
-      mag += (controls.current.zoom - mag) * ease;
+      const initial = start == null;
+      start ??= now;
+      const enter =
+        still || fromPreview ? 0 : Math.max(0, 1 - (now - start) / 240) ** 3;
+      const state = motion.advance(dt, still, controls.current.turn);
+      if (
+        still &&
+        staticFrame &&
+        state.rotation === staticFrame.rotation &&
+        state.earRotation === staticFrame.earRotation &&
+        state.tilt === staticFrame.tilt &&
+        mag === controls.current.zoom
+      )
+        return;
+      staticFrame = still ? state : null;
+      time = still ? 0 : time + dt;
       if (gallery) {
-        earRotation += (earYaw - earRotation) * ease;
-        if (gallery.draw(time, rot, tilt, earRotation, speed * 6)) {
-          yaw = pitch = rot = tilt = earYaw = earRotation = speed = 0;
-        }
+        gallery.draw(time, state, enter);
       } else {
-        const angle = rot + enter * -0.87 + Math.sin(time * 0.62) * 0.135;
+        mag +=
+          (controls.current.zoom - mag) *
+          (still ? 1 : 1 - Math.exp(-dt / 0.085));
         main.pivot.rotation.set(
-          tilt + Math.sin(time * 0.82) * 0.058 + enter * 0.25,
-          angle,
-          enter * -0.12,
+          state.tilt,
+          state.rotation - enter * 0.16,
+          0,
           'YXZ',
         );
-        main.pivot.scale.setScalar(scale * mag * (1 - 0.19 * enter));
-        surface.style.opacity = still ? 1 : Math.min(1, 0.15 + time * 2.35);
-        main.pivot.position.y = -enter * height * 0.14;
-        main.update(time, enter, speed * 6);
+        main.pivot.scale.setScalar(scale * mag);
+        main.update(time, enter, state.swing);
       }
-      key.position.set(Math.sin(time * 0.76) * 5 + 1, 3, 4);
+      key.position.set(
+        1.6 +
+          Math.sin(time * 0.56) * 1.4 +
+          Math.sin(state.rotation) * 1.6 -
+          enter * 2.4,
+        3 + state.tilt,
+        4,
+      );
       renderer.render(scene, camera);
+      if (initial) onReady?.(true);
+      if (enter || surface.style.opacity !== '1') {
+        surface.style.opacity = String(1 - enter);
+        if (outgoing && outgoing.width > 1) {
+          outgoing.style.opacity = String(enter);
+          if (!enter) outgoing.width = outgoing.height = 1;
+        }
+      }
     }
     const visibility = new IntersectionObserver(
       ([entry]) => {
         cancelAnimationFrame(raf);
-        if (!disposed && entry.isIntersecting && entry.intersectionRatio > 0)
-          raf = requestAnimationFrame(draw);
+        clearTimeout(resumeTimer);
+        visible = entry.isIntersecting && entry.intersectionRatio > 0;
+        if (paired && visible && (fromPreview || start != null))
+          pauseDuringScroll();
+        else resume();
       },
       { threshold: 0.001 },
     );
@@ -198,22 +221,52 @@ function Stage({
       disposed = true;
       visibility.disconnect();
       observer.disconnect();
+      clearTimeout(resumeTimer);
+      window.removeEventListener('scroll', pauseDuringScroll);
       cancelAnimationFrame(raf);
-      for (const [event, fn] of Object.entries(handlers))
-        surface.removeEventListener(event, fn);
+      motion.dispose();
+      surface.removeEventListener('webglcontextlost', fail);
+      // Keep only the outgoing pixels while the next set takes over the same renderer.
+      if (
+        outgoing &&
+        studioRef.current &&
+        visible &&
+        start != null &&
+        !reduced.matches &&
+        surface.isConnected
+      ) {
+        renderer.render(scene, camera);
+        captureView(outgoing, surface);
+      }
+      surface.style.opacity = '0';
       if (main) {
         scene.remove(main.pivot);
         main.dispose();
       }
       gallery?.dispose();
     };
-  }, [id, progress, onFail, turns]);
+  }, [id, paired, onFail, turns, onReady]);
   return (
-    <canvas
-      data-renderer={turns ? 'turns' : 'webgl'}
-      ref={canvas}
-      className="collection-canvas"
-      aria-label={label}
-    />
+    <>
+      <canvas
+        data-renderer={turns ? 'turns' : 'webgl'}
+        ref={canvas}
+        className="collection-canvas"
+        tabIndex={0}
+        aria-label={
+          label +
+          '. Drag or use the left and right arrow keys to turn. Press Home to face forward.'
+        }
+      />
+      {paired && (
+        <canvas
+          className="outgoing-view"
+          ref={snapshot}
+          width="1"
+          height="1"
+          aria-hidden="true"
+        />
+      )}
+    </>
   );
 }

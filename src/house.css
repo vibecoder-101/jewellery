@@ -63,17 +63,11 @@ svg.lucide {
   height: var(--head);
   border-bottom: 1px solid #552f231a;
   background: var(--paper);
-  transition: height 0.4s;
-}
-.mast.solid {
-  height: 78px;
 }
 .mast nav,
 .mast button,
 .mast .wide,
 .campaign-foot,
-.pagination,
-.experience,
 .kicker,
 .action,
 .gold-button {
@@ -141,7 +135,7 @@ svg.lucide {
   overflow: hidden;
   background: #40040d;
   color: #fff9ee;
-  height: clamp(680px, 100svh, calc(55vw + var(--head)));
+  height: clamp(500px, 100svh, calc(56.25vw + var(--head)));
 }
 .campaign-art {
   position: absolute;
@@ -153,7 +147,6 @@ svg.lucide {
   height: 100%;
   object-fit: cover;
   object-position: 56% 38%;
-  animation: breathe 14s ease-out both;
 }
 .campaign:after {
   content: '';
@@ -162,11 +155,6 @@ svg.lucide {
   inset: 0;
   z-index: -1;
   background: linear-gradient(0deg, #1f03086b, transparent 18%);
-}
-.campaign-model {
-  position: absolute;
-  inset: 4% 3% 5% 48%;
-  background: radial-gradient(ellipse, #d89d522b, transparent 66%);
 }
 .campaign-copy {
   position: absolute;
@@ -181,8 +169,7 @@ svg.lucide {
 .label,
 .kicker,
 .action,
-.gold-button,
-.experience {
+.gold-button {
   font-size: 11px;
   line-height: 1.5;
   letter-spacing: 0.17em;
@@ -199,9 +186,6 @@ svg.lucide {
   width: 38px;
   height: 1px;
   background: currentColor;
-}
-.suite .kicker {
-  justify-content: center;
 }
 .campaign h1 {
   font-size: min(5.58vw, 10.7vh);
@@ -239,73 +223,42 @@ svg.lucide {
   background: #fffaf1;
   animation-delay: 0.28s !important;
 }
-.gold-button:hover {
+.gold-button:enabled:hover {
   background: #f0d9b4;
 }
-.action:hover {
+.action:enabled:hover {
   background: #731d30;
 }
 .gold-button svg,
 .action svg {
   transition: transform 0.35s;
 }
-.gold-button:hover svg,
-.action:hover svg {
+.gold-button:enabled:hover svg,
+.action:enabled:hover svg {
   transform: translateX(5px);
 }
 .campaign-foot {
   position: absolute;
-  inset: auto 5vw 4.5% 7.6vw;
-  justify-content: space-between;
+  inset: auto 0 4% 0;
+  z-index: 1;
+  justify-content: center;
+  pointer-events: none;
 }
-.pagination {
-  gap: 17px;
-  font-size: 12px;
-  letter-spacing: 0.12em;
+.campaign-foot > * {
+  pointer-events: auto;
 }
-.pagination button,
 .scroll-cue {
   display: grid;
+  width: 44px;
+  height: 44px;
   place-items: center;
-  width: 40px;
-  height: 40px;
   border-radius: 50%;
-  border: 1px solid #ffffff67;
 }
-.pagination button:hover,
 .scroll-cue:hover {
   background: #ffffff26;
 }
-.pagination svg {
-  width: 18px;
-}
-.pagination div {
-  width: 86px;
-  height: 1px;
-  background: #fff5;
-}
-.pagination i {
-  display: block;
-  width: 33.333%;
-  height: 1px;
-  background: white;
-  transition: transform 0.65s;
-}
-.pagination span:last-of-type {
-  opacity: 0.72;
-}
-.scroll-cue {
-  position: absolute;
-  left: calc(47vw - 1.3vw);
-  transform: translateX(-100%);
-  border: none;
-}
 .scroll-cue svg {
   animation: drift 2.4s ease-in-out infinite;
-}
-.experience {
-  gap: 12px;
-  color: white;
 }
 @keyframes drift {
   50% {
@@ -316,14 +269,6 @@ svg.lucide {
   from {
     opacity: 0;
     transform: translateY(18px);
-  }
-}
-@keyframes breathe {
-  from {
-    scale: 1.035;
-  }
-  to {
-    scale: 1;
   }
 }
 @media (max-width: 1020px) {
@@ -347,17 +292,10 @@ svg.lucide {
   .campaign-art img {
     object-position: 52% center;
   }
-  .campaign-foot {
-    left: 5%;
-  }
 }
 @media (max-width: 760px) {
   :root {
     --head: 68px;
-  }
-  .mast,
-  .mast.solid {
-    height: var(--head);
   }
   .mast nav,
   .mast nav:last-of-type {
@@ -367,24 +305,33 @@ svg.lucide {
     width: 19px;
   }
   .campaign {
-    height: max(678px, 100svh);
+    height: max(568px, 100svh);
+    display: grid;
+    padding-top: var(--head);
+    grid-template-rows: minmax(0, 1fr) auto clamp(68px, 14svh, 128px);
+    grid-template-columns: minmax(0, 1fr);
   }
   .campaign-art {
-    bottom: 42%;
+    grid-area: 1/1;
+    position: relative;
+    min-height: 0;
+    inset: auto;
+  }
+  .campaign-art {
+    mask-image: linear-gradient(black 85%, transparent);
   }
   .campaign-art img {
     object-position: 88% 50%;
   }
-  .campaign-model {
-    inset: 0 3% 8%;
-  }
   .campaign:after {
-    background: linear-gradient(transparent 45%, #40040d 58%);
+    content: none;
   }
   .campaign-copy {
-    left: 5%;
-    top: 69.5%;
+    grid-area: 2/1;
+    position: static;
+    transform: none;
     width: 90%;
+    justify-self: center;
     text-align: center;
   }
   .campaign .kicker {
@@ -412,25 +359,8 @@ svg.lucide {
     padding: 15px 22px;
   }
   .campaign-foot {
-    bottom: 2.5%;
-  }
-  .pagination {
-    gap: 9px;
-    font-size: 10px;
-  }
-  .pagination button {
-    width: 34px;
-    height: 34px;
-  }
-  .pagination div {
-    width: 36px;
-  }
-  .experience {
-    font-size: 9px;
-    gap: 6px;
-  }
-  .scroll-cue {
-    display: none;
+    position: static;
+    grid-area: 3/1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -465,10 +395,7 @@ svg.lucide {
   line-height: 1.25;
 }
 .section-heading,
-.edit-controls,
 .edit-rail h3,
-.dates,
-.dates button,
 .category-nav,
 .sort-row,
 .sort-row label,
@@ -492,53 +419,52 @@ svg.lucide {
   align-items: end;
   margin-bottom: 38px;
 }
-.edit-controls {
-  gap: 12px;
-}
-.edit-controls button {
-  border: 1px solid var(--line);
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-}
-.edit-controls svg {
-  width: 19px;
-}
-.edit-controls button:hover {
-  background: var(--wine);
-  color: white;
-}
 .edit-rail {
-  position: relative;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 4vw) / 3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2vw;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
 }
 .edit-rail button {
   text-align: left;
-  scroll-snap-align: start;
   align-self: start;
+}
+#edits em {
+  color: var(--wine);
+}
+#edits .see-pieces {
+  white-space: nowrap;
+}
+.edit-rail svg {
+  flex-shrink: 0;
 }
 .editorial-photo {
   position: relative;
-  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 100%;
   aspect-ratio: 4 / 5;
-  background: #160c08;
+  background: #0e0504;
 }
 .editorial-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.edit-rail .editorial-photo img {
+  position: absolute;
+  width: 92%;
+  height: 92%;
   object-fit: contain;
+}
+.editorial-photo .velvet-photo {
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent,
+      black var(--velvet-x) calc(100% - var(--velvet-x)),
+      transparent
+    ),
+    linear-gradient(
+      transparent,
+      black var(--velvet-y) calc(100% - var(--velvet-y)),
+      transparent
+    );
+  mask-composite: intersect;
 }
 .edit-rail button:hover h3 {
   color: var(--wine);
@@ -546,7 +472,6 @@ svg.lucide {
 .edit-rail h3 {
   margin: 20px 0 8px;
 }
-.edit-rail p,
 .page-block li p,
 .styling p {
   font-size: 15px;
@@ -555,24 +480,6 @@ svg.lucide {
 }
 #catalog {
   border-top: 1px solid var(--line);
-}
-.dates {
-  gap: 2px;
-  border: 1px solid var(--line);
-  padding: 4px;
-}
-.dates button {
-  font-size: 14px;
-  padding: 10px 16px;
-  gap: 12px;
-}
-.dates button:first-child {
-  border-right: 1px solid var(--line);
-  margin-right: 3px;
-}
-.dates button[aria-pressed='true'] {
-  background: var(--wine);
-  color: white;
 }
 .category-nav {
   gap: clamp(22px, 3vw, 58px);
@@ -617,10 +524,6 @@ input[type='checkbox'] {
   height: 16px;
   width: 16px;
 }
-.sort-row > span {
-  margin-left: auto;
-  color: var(--muted);
-}
 .under {
   text-decoration: underline;
   text-underline-offset: 5px;
@@ -636,9 +539,6 @@ input[type='checkbox'] {
 .product {
   text-align: left;
   width: 100%;
-}
-.product .editorial-photo {
-  aspect-ratio: 4/5;
 }
 .model-tag,
 .reserved {
@@ -776,6 +676,11 @@ footer button:hover,
 footer a:hover {
   color: #eac89d;
 }
+.colophon a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .colophon {
   border-top: 1px solid #ffffff30;
   padding-top: 24px;
@@ -783,18 +688,8 @@ footer a:hover {
   font-size: 12px;
 }
 @media (min-width: 761px) {
-  .campaign {
-    height: clamp(675px, 100svh, calc(56.25vw + var(--head)));
-  }
   .campaign-foot {
     bottom: 3.6%;
-  }
-  .experience {
-    text-shadow: 0 1px 4px #250004;
-  }
-  .scroll-cue {
-    left: calc(50vw - 7.6vw);
-    transform: translateX(-50%);
   }
 }
 @media (max-width: 1100px) {
@@ -808,20 +703,8 @@ footer a:hover {
   #heritage > div {
     padding: 50px 5vw;
   }
-  .dates button {
-    padding: 9px;
-  }
 }
 @media (max-width: 760px) {
-  .campaign-art {
-    bottom: 44.5%;
-  }
-  .campaign:after {
-    background: linear-gradient(transparent 45%, #40040d 55.5%);
-  }
-  .campaign-copy {
-    top: 70%;
-  }
   .section-heading {
     margin-bottom: 23px;
   }
@@ -829,37 +712,29 @@ footer a:hover {
   #heritage h2 {
     font-size: clamp(32px, 8.3vw, 52px);
   }
-  .edit-controls {
-    gap: 6px;
-  }
-  .edit-controls button {
-    width: 36px;
-    height: 36px;
-  }
   .edit-rail {
-    grid-auto-columns: 100%;
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
   }
   .edit-rail h3 {
-    margin-top: 14px;
+    margin: 11px 0 0;
+    font-size: clamp(18px, 5.1vw, 26px);
+    gap: 4px;
   }
-  .edit-rail p {
-    font-size: 14px;
+  .edit-rail svg {
+    width: 15px;
+  }
+  #edits .section-heading {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #edits h2 {
+    font-size: clamp(26px, 7.4vw, 42px);
   }
   #catalog .section-heading,
   .styling {
     flex-direction: column;
     align-items: start;
-  }
-  .dates {
-    width: 100%;
-  }
-  .dates button {
-    font-size: 13px;
-    gap: 5px;
-    flex: auto;
-    justify-content: center;
-    padding: 10px 2px;
   }
   .category-nav button {
     font-size: 14px;
@@ -1093,12 +968,7 @@ footer a:hover {
   color: var(--wine);
   background: #eee8e0;
 }
-.suggest img,
-.bag-item img {
-  width: 100%;
-  aspect-ratio: 4/5;
-  object-fit: cover;
-}
+
 .panel small {
   display: block;
   font-size: 13px;
@@ -1287,9 +1157,6 @@ footer a:hover {
   .mast nav:last-of-type {
     gap: 10px;
   }
-  .dates button {
-    font-size: 12px;
-  }
 }
 
 @media (max-width: 760px) and (max-height: 760px) {
@@ -1301,17 +1168,8 @@ footer a:hover {
     font-size: 13px;
     margin: 10px auto 16px;
   }
-  .campaign-copy {
-    top: 70.5%;
-  }
   .campaign .kicker {
     font-size: 9px;
-  }
-  .campaign-art {
-    bottom: 45%;
-  }
-  .campaign:after {
-    background: linear-gradient(transparent 46%, #40040d 55%);
   }
 }
 @media (min-width: 761px) and (max-aspect-ratio: 5/4) {
@@ -1321,20 +1179,29 @@ footer a:hover {
   .campaign h1 {
     font-size: 5.6vw;
   }
-  .pagination div {
-    width: 60px;
-  }
   .campaign-foot {
     bottom: 1.5%;
-  }
-  .experience {
-    font-size: 10px;
   }
   .campaign:after {
     background: linear-gradient(0deg, #21020b9c, transparent 15%);
   }
 }
-@media (min-aspect-ratio: 2/1) and (min-width: 1200px) {
+@media (min-width: 761px) and (max-height: 675px) {
+  .campaign-copy {
+    top: calc(46% + var(--head) / 2);
+  }
+  .campaign h1 {
+    font-size: min(5.58vw, 9.6svh);
+    margin-top: 16px;
+  }
+  .campaign-copy p {
+    margin: 16px 0 20px;
+  }
+  .campaign-foot {
+    bottom: 1.5%;
+  }
+}
+@media (min-aspect-ratio: 2/1) and (min-width: 761px) {
   .campaign-art img {
     object-fit: contain;
     object-position: 90% center;

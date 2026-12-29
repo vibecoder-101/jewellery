@@ -16,6 +16,8 @@ The SQLite and PostgreSQL stores apply a one-time migration. It retires the matc
 
 The WebGL models live in `src/components/pieces.js`. With the local development server running on port 5180, `node tests/render-turns.mjs` rebuilds the non-WebGL views in `public/turns` and their dimensions in `src/components/bounds.json`. The 24 angles for each necklace and earring are rendered from the same geometry.
 
+The same command also renders the front views shown while customers scroll past the 3D section. To refresh only those previews after a lighting change, run `node tests/render-turns.mjs --previews-only`. Rebuild all views when the model dimensions change.
+
 ## Client media index
 
 Numbers correspond to the WebP filenames in `public/images`. The full source folder stays local. Each original still was oriented, resized and encoded as WebP for the gallery. Studio images have smaller `card-N.webp` versions. The five videos were inspected as visual references. They are excluded from the storefront.

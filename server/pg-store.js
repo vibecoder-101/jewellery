@@ -1,7 +1,10 @@
 import { Pool } from 'pg';
 import { attachDatabasePool } from '@vercel/functions';
 import { catalogueUpdate } from './inventory.js';
+import { cartKey, checkoutCart } from './accounts.js';
+import { acceptNotification } from './webhook.js';
 import {
+  changeCategories,
   defaults,
   ensure,
   buildSnapshot,
@@ -42,27 +45,21 @@ function getPool() {
   const parsed = new URL(connectionString);
   const isLocal =
     parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-  const sslMode = parsed.searchParams.get('sslmode');
-  const isSupabase =
-    parsed.hostname.endsWith('.supabase.com') ||
-    parsed.hostname.endsWith('.supabase.co');
-
-  let ssl;
-  if (isLocal || sslMode === 'disable') {
-    ssl = undefined;
-  } else if (process.env.DATABASE_CA_CERT) {
-    ssl = { rejectUnauthorized: true, ca: process.env.DATABASE_CA_CERT };
-  } else if (sslMode === 'verify-full') {
-    ssl = { rejectUnauthorized: true };
-  } else if (isSupabase) {
-    // Supabase Supavisor pooler presents a Supabase-managed CA not in Node's default bundle
-    ssl = { rejectUnauthorized: false };
-  } else {
-    ssl = { rejectUnauthorized: true };
-  }
+  // Keep TLS verification mandatory for remote stores. pg's URL options
+  // otherwise replace the explicit ssl configuration below.
+  for (const param of ['sslmode', 'ssl', 'sslrootcert', 'sslkey', 'sslcert'])
+    parsed.searchParams.delete(param);
+  const ssl = isLocal
+    ? undefined
+    : {
+        rejectUnauthorized: true,
+        ...(process.env.DATABASE_CA_CERT
+          ? { ca: process.env.DATABASE_CA_CERT.replaceAll('\\n', '\n') }
+          : {}),
+      };
 
   const pool = new Pool({
-    connectionString,
+    connectionString: parsed.toString(),
     max: 5,
     idleTimeoutMillis: 15000,
     connectionTimeoutMillis: 10000,
@@ -130,6 +127,11 @@ async function ensureSchemaAndSeed() {
           ADD COLUMN IF NOT EXISTS request_id TEXT,
           ADD COLUMN IF NOT EXISTS fingerprint TEXT;
         CREATE UNIQUE INDEX IF NOT EXISTS shop_checkout_idx ON shop_orders (demo,request_id) WHERE request_id IS NOT NULL;
+        ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS owner_id TEXT,
+          ADD COLUMN IF NOT EXISTS pending_events JSONB NOT NULL DEFAULT '[]'::jsonb;
+        CREATE INDEX IF NOT EXISTS shop_owner_idx ON shop_orders(owner_id,demo);
+        CREATE TABLE IF NOT EXISTS shop_private(id TEXT PRIMARY KEY,data JSONB NOT NULL);
+        ALTER TABLE shop_private ENABLE ROW LEVEL SECURITY;
 
         CREATE INDEX IF NOT EXISTS shop_orders_demo_created_idx
           ON shop_orders (demo, created_at DESC);
@@ -198,7 +200,7 @@ async function readAll(client, admin = true) {
     "SELECT data FROM shop_products WHERE NOT (data ? 'retired') ORDER BY position ASC, created_at ASC",
   );
   const ordersRes = await client.query(
-    `SELECT demo,status,items${admin ? ', id, customer, contact, created_at, request_id, fingerprint, payments' : ''}
+    `SELECT demo,status,items${admin ? ', id, customer, contact, created_at, request_id, fingerprint, payments, owner_id, pending_events' : ''}
      FROM shop_orders WHERE demo = $1 ${admin ? '' : "AND status <> 'cancelled'"}
      ORDER BY created_at DESC`,
     [settingsRes.rows[0]?.data.demo ?? true],
@@ -215,6 +217,8 @@ async function readAll(client, admin = true) {
     requestId: r.request_id,
     fingerprint: r.fingerprint,
     payments: r.payments,
+    owner: r.owner_id,
+    pendingEvents: r.pending_events,
     created:
       r.created_at instanceof Date
         ? r.created_at.toISOString()
@@ -229,18 +233,94 @@ export async function pgSnapshot(admin = false) {
   return buildSnapshot(settings, products, orders, admin);
 }
 
-export async function pgCreateOrder(body) {
+async function getPrivate(client, id) {
+  return (
+    (await client.query('SELECT data FROM shop_private WHERE id=$1', [id]))
+      .rows[0]?.data ?? null
+  );
+}
+async function setPrivate(client, id, data) {
+  if (data === null)
+    await client.query('DELETE FROM shop_private WHERE id=$1', [id]);
+  else
+    await client.query(
+      'INSERT INTO shop_private VALUES ($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET data=excluded.data',
+      [id, JSON.stringify(data)],
+    );
+}
+export const accountStore = {
+  snapshot: pgSnapshot,
+  async history(id, demo) {
+    const result = await getPool().query(
+      'SELECT id,created_at AS created,status,items,payments FROM shop_orders WHERE owner_id=$1 AND demo=$2 ORDER BY created_at DESC',
+      [id, demo],
+    );
+    return result.rows;
+  },
+  async readPrivate(id) {
+    await ensureSchemaAndSeed();
+    return getPrivate(getPool(), id);
+  },
+  async changePrivate(id, fn) {
+    await ensureSchemaAndSeed();
+    return withTransaction(async (client) => {
+      const next = fn(await getPrivate(client, id));
+      await setPrivate(client, id, next);
+      return next;
+    });
+  },
+};
+export async function pgNotify(event) {
+  await ensureSchemaAndSeed();
+  return withTransaction(async (client) => {
+    const order = (
+      await client.query(
+        'SELECT id,items,demo,status,payments,pending_events AS "pendingEvents" FROM shop_orders WHERE id=$1 FOR UPDATE',
+        [event.orderId],
+      )
+    ).rows[0];
+    const key = 'event:' + event.demo + ':' + event.eventId;
+    const binding = 'payment:' + event.demo + ':' + event.paymentId;
+    const result = acceptNotification(
+      order,
+      event,
+      await getPrivate(client, key),
+      await getPrivate(client, binding),
+    );
+    await setPrivate(client, key, event);
+    await setPrivate(client, binding, event.orderId);
+    await client.query(
+      'UPDATE shop_orders SET payments=$2::jsonb,pending_events=$3::jsonb,updated_at=now() WHERE id=$1',
+      [
+        order.id,
+        JSON.stringify(order.payments),
+        JSON.stringify(order.pendingEvents),
+      ],
+    );
+    return result;
+  });
+}
+export async function pgCreateOrder(body, owner = null) {
   await ensureSchemaAndSeed();
   return withTransaction(async (client) => {
     const { settings, products, orders } = await readAll(client);
     const { order, replay } = prepareCheckout(
       body,
       buildSnapshot(settings, products, orders, true),
+      owner,
     );
     if (replay) return receipt(order);
+    if (owner) {
+      const key = cartKey(owner, body.demo);
+      await setPrivate(
+        client,
+        key,
+        checkoutCart(await getPrivate(client, key), body),
+      );
+    }
     await client.query(
-      `INSERT INTO shop_orders (id, demo, status, customer, contact, items, created_at, request_id, fingerprint)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz,$8,$9)`,
+      `INSERT INTO shop_orders (id, demo, status, customer, contact, items, created_at, request_id, fingerprint,owner_id)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz,$8,$9,$10)`,
       [
         order.id,
         order.demo,
@@ -251,6 +331,7 @@ export async function pgCreateOrder(body) {
         order.created,
         order.requestId,
         order.fingerprint,
+        owner,
       ],
     );
     return receipt(order);
@@ -267,12 +348,21 @@ export async function pgManage(action, body) {
       const order = updateOrder(current.orders, action, body);
       await client.query(
         `UPDATE shop_orders
-         SET status = $2, payments=$3::jsonb, updated_at = now()
+         SET status = $2, payments=$3::jsonb, pending_events=$4::jsonb,updated_at = now()
          WHERE id = $1`,
-        [order.id, order.status, JSON.stringify(order.payments || [])],
+        [
+          order.id,
+          order.status,
+          JSON.stringify(order.payments || []),
+          JSON.stringify(order.pendingEvents || []),
+        ],
       );
     } else if (action === 'product') {
-      const product = validateProductPayload(body, current.products);
+      const product = validateProductPayload(
+        body,
+        current.products,
+        current.settings.categories,
+      );
       const exists = current.products.some((p) => p.id === product.id);
       if (exists) {
         await client.query(
@@ -297,8 +387,11 @@ export async function pgManage(action, body) {
           ],
         );
       }
-    } else if (action === 'settings') {
-      const next = validateSettingsPayload(body);
+    } else if (action === 'settings' || action === 'category') {
+      const next =
+        action === 'category'
+          ? changeCategories(current.settings, current.products, body)
+          : validateSettingsPayload(body, current.settings);
       await client.query(
         `INSERT INTO shop_settings (id, data, updated_at)
          VALUES ('shop', $1::jsonb, now())

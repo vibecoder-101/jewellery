@@ -21,3 +21,7 @@ export const suites = [
     photo: 35,
   },
 ];
+
+export function hasPairing(piece) {
+  return !!piece?.model && suites.some((s) => s.main === piece.id);
+}

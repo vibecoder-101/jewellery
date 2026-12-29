@@ -1,5 +1,6 @@
 import { useShop } from '../useShop';
 import Brand from './Brand';
+import { hasPairing } from './pairings';
 import { useEffect, useState } from 'react';
 import {
   CalendarDays,
@@ -8,12 +9,14 @@ import {
   Menu,
   Search,
   ShoppingBag,
+  UserRound,
   X,
 } from 'lucide-react';
 import { formatShortDate } from '../data/catalog';
 
 export default function Navbar({
-  showModels,
+  groups,
+  showSpotlight,
   eventDate,
   onOpenDateModal,
   onOpenConsultation,
@@ -23,19 +26,14 @@ export default function Navbar({
   bagCount,
   wishlistCount,
 }) {
-  const { products } = useShop();
-  const [scrolled, setScrolled] = useState(false);
+  const { products, settings } = useShop();
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 32);
     const escape = (e) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    update();
-    window.addEventListener('scroll', update);
     window.addEventListener('keydown', escape);
     return () => {
-      window.removeEventListener('scroll', update);
       window.removeEventListener('keydown', escape);
     };
   }, []);
@@ -51,10 +49,7 @@ export default function Navbar({
           onClick={() => setOpen(false)}
         />
       )}
-      <header
-        className={'mast ' + (scrolled || open ? 'solid' : '')}
-        onClick={() => setOpen(false)}
-      >
+      <header className="mast" onClick={() => setOpen(false)}>
         <nav>
           <button
             aria-expanded={open}
@@ -97,39 +92,43 @@ export default function Navbar({
           >
             <Search />
           </button>
+          <a href="/account" aria-label="My account">
+            <UserRound />
+          </a>
           <button
             aria-label={'Wishlist, ' + wishlistCount + ' saved'}
             onClick={() => browse('wishlist')}
           >
             <Heart />
-            {wishlistCount > 0 && <i />}
+            {wishlistCount > 0 && <i key={wishlistCount} aria-hidden="true" />}
           </button>
           <button
             aria-label={'Shopping bag, ' + bagCount + ' pieces'}
             onClick={onOpenBag}
           >
             <ShoppingBag />
-            {bagCount > 0 && <i />}
+            {bagCount > 0 && <i key={bagCount} aria-hidden="true" />}
           </button>
         </nav>
         {open && (
           <div className="house-menu">
             <a href="/catalogue">Catalogue</a>
-            <button onClick={() => browse('combos')}>Combo sets</button>
-            <button onClick={() => browse('jadavu')}>Jadavu &amp; Kemp</button>
-            <button onClick={() => browse('kasu')}>Kasu &amp; replicas</button>
+            {groups.map(({ id, label }) => (
+              <button key={id} onClick={() => browse(id)}>
+                {label}
+              </button>
+            ))}
             <hr />
-            <a href="#new-arrivals">New arrivals</a>
-            <a href="#bestsellers">
-              {products.some((p) => p.bestseller)
-                ? 'Bestsellers'
-                : 'In the spotlight'}
-            </a>
-            <a href="#reviews">Customer reviews</a>
-            <a href="#contact">Contact us</a>
+            {products.length > 0 && <a href="#new-arrivals">New arrivals</a>}
+            {showSpotlight && <a href="#bestsellers">In the spotlight</a>}
+            {products.some(hasPairing) && (
+              <a href="#jewellery-3d">Explore in 3D</a>
+            )}
+            {settings.reviews.trim() && <a href="#reviews">Customer reviews</a>}
+            {(settings.email || settings.whatsapp) && (
+              <a href="#contact">Contact us</a>
+            )}
             <a href="#terms">Terms & conditions</a>
-            {showModels && <a href="#craft-flow">Explore in 3D</a>}
-            <a href="#edits">Collections</a>
             <a href="#heritage">About us</a>
             <a href="#process">How it works</a>
             <button onClick={onOpenDateModal}>

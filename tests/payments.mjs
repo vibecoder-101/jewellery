@@ -9,6 +9,7 @@ export async function checkPayments(api) {
   const body = {
     requestId: randomUUID(),
     demo: true,
+    termsAccepted: true,
     customer: 'Retry test',
     contact: 'retry@example.org',
     items: [line],

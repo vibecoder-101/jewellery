@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { ensure, openStore } from './store.js';
+import { account, checkoutOwner } from './accounts.js';
+import { verifyNotification } from './webhook.js';
 import {
   detectImageExt,
   imageTypes,
@@ -55,6 +57,8 @@ export function installShop(server, preview = false) {
           );
         if (req.method === 'GET' && ['/api/shop', '/api/admin'].includes(path))
           return send(store.snapshot(admin));
+        if (path === '/api/account' && req.method === 'GET')
+          return send(await account(req, res, 'me', null, store));
         ensure(req.method === 'POST', 'Method not allowed.', 405);
         if (path === '/api/admin/photo') {
           const data = await read(req, 6 * 1024 * 1024);
@@ -68,9 +72,20 @@ export function installShop(server, preview = false) {
           req.headers['content-type']?.split(';')[0] === 'application/json',
           'Expected JSON.',
         );
-        const body = JSON.parse((await read(req, 100000)).toString());
-        ensure(body && typeof body === 'object', 'Invalid request.');
-        if (path === '/api/orders') return send(store.create(body));
+        const raw = await read(req, 100000);
+        if (path === '/api/payments/webhook')
+          return send(store.notify(verifyNotification(raw, req.headers)));
+        const body = JSON.parse(raw.toString());
+        ensure(
+          body && typeof body === 'object' && !Array.isArray(body),
+          'Invalid request.',
+        );
+        if (path.startsWith('/api/account/'))
+          return send(await account(req, res, path.slice(13), body, store));
+        if (path === '/api/orders')
+          return send(
+            store.create(body, await checkoutOwner(req, body, store)),
+          );
         if (admin)
           return send(store.manage(path.slice('/api/admin/'.length), body));
         ensure(false, 'Unknown request.', 404);
@@ -91,7 +106,8 @@ export function installShop(server, preview = false) {
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
             ['/', '/catalogue', ...products.map(productPath)]
               .map(
-                (page) => '<url><loc>' + escapeHtml(base + page) + '</loc></url>',
+                (page) =>
+                  '<url><loc>' + escapeHtml(base + page) + '</loc></url>',
               )
               .join('') +
             '</urlset>',

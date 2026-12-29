@@ -27,7 +27,6 @@ import {
 import {
   request,
   formatDKK,
-  CATEGORIES,
   RENTAL_TIERS,
   getRentalWindow,
 } from './data/catalog';
@@ -88,6 +87,12 @@ export default function Admin() {
   const [key, setKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [store, load] = useState(null);
+  const categories = [
+    { id: 'all', label: 'All categories' },
+    ...(store?.settings?.categories ?? []),
+  ];
+  const [categoryId, selectCategory] = useState('');
+  const selectedCategory = categories.find((c) => c.id === categoryId);
   const [tab, select] = useState('Products');
   const [draft, edit] = useState(null);
   const [message, notify] = useState('');
@@ -152,6 +157,7 @@ export default function Admin() {
       load(result);
       edit(null);
       setStatus(action ? 'Saved changes successfully.' : '');
+      return true;
     } catch (e) {
       setStatus(e.message || 'Request failed.', true);
     } finally {
@@ -364,7 +370,8 @@ export default function Admin() {
         <main className="adm-login-panel">
           <div className="adm-login-card">
             <a href="/" className="label">
-              Aabharana Closet · View shop ↗
+              Aabharana Closet · View shop{' '}
+              <ExternalLink size={14} className="inline-block align-middle" />
             </a>
             <h2>Shop management</h2>
             <p>Enter your private admin key to open the dashboard.</p>
@@ -837,6 +844,80 @@ export default function Admin() {
           {/* TAB: PRODUCTS */}
           {tab === 'Products' && (
             <section className="adm-card adm-products">
+              <details className="adm-categories">
+                <summary>Manage categories</summary>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    if (
+                      await run('category', {
+                        id: categoryId || undefined,
+                        label: form.elements.label.value,
+                      })
+                    ) {
+                      selectCategory('');
+                      form.reset();
+                    }
+                  }}
+                >
+                  <label>
+                    Category
+                    <select
+                      value={categoryId}
+                      onChange={(e) => selectCategory(e.target.value)}
+                    >
+                      <option value="">New category</option>
+                      {categories.slice(1).map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Category name
+                    <input
+                      key={categoryId}
+                      name="label"
+                      maxLength="48"
+                      required
+                      defaultValue={selectedCategory?.label || ''}
+                    />
+                  </label>
+                  <button className="adm-btn" disabled={busy}>
+                    {categoryId ? 'Rename category' : 'Add category'}
+                  </button>
+                  {categoryId.startsWith('cat-') && (
+                    <button
+                      type="button"
+                      className="adm-btn"
+                      disabled={
+                        busy ||
+                        store.products.some((p) => p.category === categoryId)
+                      }
+                      onClick={async () => {
+                        if (
+                          confirm('Remove this empty category?') &&
+                          (await run('category', {
+                            id: categoryId,
+                            remove: true,
+                          }))
+                        ) {
+                          selectCategory('');
+                          setCatFilter('all');
+                        }
+                      }}
+                    >
+                      Remove category
+                    </button>
+                  )}
+                </form>
+                <p>
+                  Publish a product to show its category in the shop. You can
+                  remove an empty custom category.
+                </p>
+              </details>
               <div className="adm-toolbar">
                 <div className="adm-search">
                   <Search size={15} />
@@ -854,7 +935,7 @@ export default function Admin() {
                     value={catFilter}
                     onChange={(e) => setCatFilter(e.target.value)}
                   >
-                    {CATEGORIES.map((c) => (
+                    {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.id === 'all' ? 'All categories' : c.label}
                       </option>
@@ -911,7 +992,7 @@ export default function Admin() {
                         <small className="adm-prod-meta">
                           <span className="adm-sku">{p.sku}</span>
                           <span>
-                            {CATEGORIES.find((c) => c.id === p.category)
+                            {categories.find((c) => c.id === p.category)
                               ?.label || p.category}
                           </span>
                           <span>· {p.region}</span>
@@ -1254,7 +1335,7 @@ export default function Admin() {
                           edit({ ...draft, category: e.target.value })
                         }
                       >
-                        {CATEGORIES.slice(1).map((c) => (
+                        {categories.slice(1).map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.label}
                           </option>
@@ -1262,24 +1343,7 @@ export default function Admin() {
                       </select>
                     </label>
                     {field('subcategory', 'Subcategory')}
-                    <label>
-                      Region
-                      <select
-                        value={draft.region}
-                        onChange={(e) =>
-                          edit({ ...draft, region: e.target.value })
-                        }
-                      >
-                        {[
-                          'Indian jewellery',
-                          'North & Deccan',
-                          'South Heritage',
-                          'Contemporary',
-                        ].map((r) => (
-                          <option key={r}>{r}</option>
-                        ))}
-                      </select>
-                    </label>
+                    {field('region', 'Region')}
                   </div>
                   <div className="adm-form-grid is-3">
                     {field('craft', 'Craft')}

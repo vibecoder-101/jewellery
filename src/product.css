@@ -13,8 +13,7 @@
 .piece-caption,
 .piece-heading,
 .piece-summary div,
-.piece-notes dl div,
-.piece-footer {
+.piece-notes dl div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -192,7 +191,9 @@
   margin-top: 5px;
   font-size: 14px;
 }
-.piece-page .demo-note,
+.piece-page .demo-note {
+  margin: 12px auto;
+}
 .piece-page small {
   display: block;
   text-align: center;
@@ -215,12 +216,11 @@
   justify-content: space-between;
   padding: 15px 0;
 }
-.piece-notes summary:after {
-  content: '+';
-  font-size: 20px;
+.piece-notes summary::-webkit-details-marker {
+  display: none;
 }
-.piece-notes details[open] summary:after {
-  content: '−';
+.piece-notes details[open] summary svg {
+  transform: rotate(180deg);
 }
 .piece-notes dl,
 .piece-notes p,
@@ -251,10 +251,9 @@
   gap: 2vw;
   flex: 1;
 }
-.piece-matches img {
+.piece-matches .editorial-photo {
   width: clamp(110px, 12vw, 210px);
-  aspect-ratio: 4/5;
-  object-fit: cover;
+  flex: none;
 }
 .piece-matches h3 {
   font-size: clamp(22px, 2vw, 34px);
@@ -263,15 +262,6 @@
 .piece-matches svg {
   display: inline;
   margin-left: 8px;
-}
-.piece-footer {
-  padding: 48px var(--edge);
-  font-size: 14px;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-.piece-footer .brand-home {
-  margin-right: auto;
 }
 @media (max-width: 1060px) {
   .piece-page .rental-fields {
@@ -335,19 +325,13 @@
   .piece-page .order-options button {
     padding: 10px 4px;
   }
-  .piece-footer .brand-home {
-    flex-basis: 100%;
-  }
-  .piece-footer .brand-home img {
-    width: 142px;
-  }
   .piece-page .rental-fields input {
     font-size: 16px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .piece-layout {
-    animation: piece-enter 0.46s ease-out both;
+    animation: piece-enter 260ms ease-out both;
   }
   @keyframes piece-enter {
     from {

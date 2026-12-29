@@ -23,13 +23,48 @@ export const CATEGORIES = [
   { id: 'rings', label: 'Rings' },
   { id: 'bridal', label: 'Celebrations' },
 ];
-export const CURATED_EDITS = [
-  ['jadavu', 'Jadavu & Kemp', 'Red stones and interchangeable pendants'],
-  ['pearl', 'Pearl Nakshi', 'Sculpted gold and pearl-like drops'],
-  ['victorian', 'Victorian Nakshi', 'Green accents and layered settings'],
-  ['kasu', 'Kasu & replicas', 'Coin borders and fine stonework'],
-  ['antique', 'Antique Matt', 'Soft gold tones and temple reliefs'],
-].map(([id, title, subtitle]) => ({ id, title, subtitle }));
+const types = [
+  { id: 'short', label: 'Short harams', type: 'Short haram' },
+  { id: 'long', label: 'Long harams', type: 'Long haram' },
+  { id: 'sets', label: 'Necklace sets', type: 'Necklace set' },
+];
+
+export function shoppingGroups(
+  products,
+  date,
+  days,
+  categories = CATEGORIES.slice(1),
+) {
+  const groups = [
+    ...types.map(({ id, label, type }) => ({
+      id,
+      label,
+      items: products.filter(
+        (p) =>
+          p.subcategory.trim().toLowerCase().replace(/s$/, '') ===
+          type.toLowerCase(),
+      ),
+    })),
+    {
+      id: 'combos',
+      label: 'Combo sets',
+      items: comboListings(products, date, days),
+    },
+  ].filter((group) => group.items.length);
+  const covered = new Set(
+    groups.flatMap((group) => group.items.map((item) => item.id)),
+  );
+  for (const { id, label } of categories) {
+    const items = products.filter((p) => p.category === id);
+    if (
+      items.length &&
+      (id.startsWith('cat-') || items.some((p) => !covered.has(p.id)))
+    )
+      groups.push({ id, label, items });
+  }
+  return groups;
+}
+
 export function addDays(isoDate, days) {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(y, m - 1, d);

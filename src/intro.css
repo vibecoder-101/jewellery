@@ -18,7 +18,7 @@
     white min(66vw, 55svh, 390px),
     #f6ece0 100%
   );
-  transition: opacity 0.65s ease 0.12s;
+  transition: opacity 0.52s ease 0.08s;
 }
 .intro-signature {
   position: relative;

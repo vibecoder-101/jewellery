@@ -1,3 +1,4 @@
+import { checkCustomers } from './customer.mjs';
 // A disposable cluster on loopback only. Never use the configured deployment database.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { preview } from 'vite';
-import { chromium } from 'playwright-core';
+import { chromium, webkit, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { checkPayments } from './payments.mjs';
 
@@ -86,7 +87,9 @@ try {
       body: body ? JSON.stringify(body) : undefined,
     });
   await checkPayments(api);
-  b = await chromium.launch({ channel: 'chrome' });
+  const channel = process.env.QA_BROWSER || 'chrome';
+  const browser = { webkit, firefox }[channel];
+  b = browser ? await browser.launch() : await chromium.launch({ channel });
   const p = await b.newPage({
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
@@ -94,7 +97,7 @@ try {
   p.setDefaultTimeout(9000);
   await p.goto(base + '/product/ac-kemp');
   await p.locator('.order-options button').last().click();
-  await p.click('button:has-text("Add purchase to bag")');
+  await p.click('button:has-text("Add to cart")');
   await p.fill('input[name=customer]', 'Postgres customer');
   await p.fill('input[name=contact]', 'buyer@example.org');
   await p.check('.bag-panel input[type=checkbox]');
@@ -127,6 +130,7 @@ try {
     ['received', 'refund'],
   );
   assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await checkCustomers(base, key, b);
   console.log('Vercel handler with PostgreSQL and mobile admin passed');
 } finally {
   await b?.close();

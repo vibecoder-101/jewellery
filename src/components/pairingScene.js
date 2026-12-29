@@ -1,155 +1,54 @@
-import { MathUtils } from 'three';
-
 import { suites } from './pairings';
 
-const { lerp, smoothstep } = MathUtils;
+export function pairingScene(scene, id, makePiece) {
+  const suite = suites.find((s) => s.main === id);
+  const centre = makePiece(id);
+  const ears = makePiece(suite.pair, true);
+  scene.add(centre.pivot, ears.pivot);
+  let width, height, distance, inspectionTime;
 
-export function pairingScene(scene, surface, progress, makePiece) {
-  const groups = suites.map(({ main, pair }) => {
-    const centre = makePiece(main),
-      ears = makePiece(pair, true);
-    scene.add(centre.pivot, ears.pivot);
-    return { centre, ears };
-  });
-  const parent = surface.parentElement;
-  const slots = [...parent.querySelectorAll('.suite-rail button')];
-  let width,
-    height,
-    compact,
-    upper,
-    stage,
-    spacing,
-    slotY,
-    active = -1;
   function resize(w, h) {
     width = w;
     height = h;
-    upper = Math.round(Math.min(121, h * 0.23));
-    stage = h - upper;
-    compact = w / stage < 1.48;
-    spacing = Math.min(w * 0.305, 330);
-    slotY = height / 2 - (upper + 24) / 2;
-    parent.style.setProperty('--rail-height', upper + 'px');
-    parent.style.setProperty('--slot-width', spacing + 'px');
-    parent.style.setProperty(
-      '--level',
-      upper + stage * (compact ? 0.78 : 0.5) + 'px',
+    centre.pivot.scale.setScalar(
+      Math.min((w * 0.56) / centre.size.x, (h * 0.92) / centre.size.y),
     );
-    for (const { centre, ears } of groups) {
-      centre.large = Math.min(
-        (w * (compact ? 0.91 : 0.555)) / centre.size.x,
-        (stage * (compact ? 0.575 : 0.957)) / centre.size.y,
-      );
-      centre.mini = Math.min(
-        (spacing * 0.384) / centre.size.x,
-        ((upper - 36) * 0.86) / centre.size.y,
-      );
-      ears.large = Math.min(
-        (stage * (compact ? 0.267 : 0.473)) / ears.size.y,
-        (w * (compact ? 0.32 : 0.17)) / ears.size.x,
-      );
-      ears.mini = Math.min(
-        ((upper - 36) * 0.67) / ears.size.y,
-        (spacing * 0.145) / ears.size.x,
-      );
-      ears.distance = compact
-        ? w * 0.232
-        : Math.min(
-            w * 0.371,
-            centre.large * centre.size.x * 0.54 + stage * 0.445,
-          );
-    }
+    const scale = Math.min((w * 0.145) / ears.size.x, (h * 0.46) / ears.size.y);
+    ears.pivot.scale.setScalar(scale);
+    distance = (w * 0.39) / scale;
   }
-  function isEar(x, y) {
-    const current = groups[active];
-    return compact
-      ? y > upper + stage * 0.59
-      : Math.abs(x - width / 2) > current?.ears.distance * 0.73;
+
+  function draw(t, state, enter) {
+    const { rotation, tilt, earRotation, swing, earrings, inspected } = state;
+    if (inspected) inspectionTime ??= t;
+    const drift = inspected
+      ? Math.exp(-Math.max(0, t - inspectionTime) / 0.18)
+      : 1;
+    centre.pivot.position.y = -height * 0.02 * enter;
+    centre.pivot.rotation.set(
+      tilt + Math.sin(t * 0.82) * 0.03 * drift,
+      rotation + Math.sin(t * 0.62) * 0.09 * drift - 0.16 * enter,
+      0,
+      'YXZ',
+    );
+    centre.update(t, 0, earrings ? 0 : swing);
+    ears.pivot.position.y = -height * 0.012 * enter;
+    ears.spread(
+      distance * (1 + 0.035 * enter),
+      earRotation + 0.1 * Math.sin(t * 0.8) * drift + 0.13 * enter,
+    );
+    ears.update(t, 0, earrings ? swing : 0);
   }
-  function draw(t, rotation, tilt, earRotation, velocity) {
-    const position = progress.get();
-    const next = MathUtils.clamp(Math.round(position), 0, 2);
-    const changed = active !== next;
-    active = next;
-    let strength = 0,
-      radius = 0,
-      niche = 0;
-    groups.forEach(({ centre, ears }, i) => {
-      // Each journey runs in both directions. The curved horizontal path keeps
-      // the centre slot clear while adjacent sets pass each other.
-      const distance = Math.abs(position - i);
-      const f =
-        1 -
-        smoothstep(distance, position < 0 ? 0 : 0.2, position < 0 ? 1 : 0.8);
-      const lane = Math.min(width * 0.235, spacing * 1.03);
-      const slot = (i - 1) * spacing;
-      const pass = i === 1 ? Math.sign(1 - position) : i - 1;
-      const split = smoothstep(
-        f,
-        compact ? 0.05 : 0.19,
-        compact ? 0.372 : 0.49,
-      );
-      const merge = smoothstep(f, 0.54, 0.99);
-      const x = lerp(slot, pass * lane, split) * (1 - merge);
-      const drop = f + 0.13 * Math.sin(Math.PI * f) * smoothstep(f, 0.18, 0.57);
-      const control = smoothstep(f, 0.55, 1);
-      const y = height / 2 - upper - stage * (compact ? 0.3 : 0.5);
-      const scale = lerp(centre.mini, centre.large, f ** 2.1);
-      centre.pivot.position.set(x, lerp(slotY, y, drop), 0);
-      centre.pivot.scale.setScalar(scale);
-      centre.pivot.rotation.set(
-        tilt * control + Math.sin(t * 0.82) * 0.04,
-        rotation * control +
-          Math.sin(t * 0.62) * 0.105 +
-          (i - position) * f * 0.64,
-        0,
-        'YXZ',
-      );
-      // On phones the earrings start beside the necklace and trail it down.
-      const compactDrop = smoothstep(f, 0.24, 0.77);
-      const spread = compact
-        ? lerp(spacing * 0.306, width * 0.232, f ** 1.35)
-        : lerp(spacing * 0.306, ears.distance, f ** 1.91);
-      const earScale = lerp(ears.mini, ears.large, f ** 2.35);
-      ears.pivot.position.set(
-        x,
-        lerp(
-          slotY,
-          height / 2 -
-            upper -
-            stage * (compact ? lerp(0.3, 0.78, compactDrop) : 0.5),
-          drop,
-        ),
-        0,
-      );
-      ears.pivot.scale.setScalar(earScale);
-      if (f > 0 || !centre.resting) {
-        centre.update(t, 0, velocity * f);
-        ears.spread(
-          spread / earScale,
-          earRotation * control + 0.12 * Math.sin(t * 0.8),
-        );
-        ears.update(t, 0, velocity * f);
-      }
-      centre.resting = f === 0;
-      slots[i].style.setProperty('--mark', smoothstep(f, 0.24, 0.73));
-      if (i === active) {
-        radius = ears.distance;
-        niche = ears.large * ears.size.y * 1.31;
-        strength = smoothstep(f, 0.77, 1);
-      }
-    });
-    parent.style.setProperty('--radius', radius + 'px');
-    parent.style.setProperty('--niche', Math.min(niche, radius * 1.55) + 'px');
-    parent.style.setProperty('--arch', strength * 0.48);
-    return changed;
-  }
+
   function dispose() {
-    for (const { centre, ears } of groups) {
-      scene.remove(centre.pivot, ears.pivot);
-      centre.dispose();
-      ears.dispose();
-    }
+    scene.remove(centre.pivot, ears.pivot);
+    centre.dispose();
+    ears.dispose();
   }
-  return { draw, resize, isEar, dispose };
+  return {
+    draw,
+    resize,
+    isEar: (x) => Math.abs(x - width / 2) > width * 0.3,
+    dispose,
+  };
 }

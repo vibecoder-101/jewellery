@@ -1,3 +1,4 @@
+import { checkCustomers } from './tests/customer.mjs';
 import { checkPayments } from './tests/payments.mjs';
 import { preview } from 'vite';
 import { chromium } from 'playwright-core';
@@ -5,7 +6,7 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import { quote, today, addDays } from './src/data/catalog.js';
+import { quote, today, addDays, formatDKK } from './src/data/catalog.js';
 const dir = fs.mkdtempSync(join(tmpdir(), 'closet-qa-'));
 delete process.env.CLOSET_ADMIN_KEY;
 process.env.CLOSET_DATA = dir;
@@ -66,24 +67,142 @@ try {
     'Complete set',
   );
   assert.equal(await catalogue.locator('.set-items img').count(), 2);
+  assert.equal(await catalogue.locator('.set-items .velvet-photo').count(), 2);
+  assert.equal(await catalogue.locator('.piece-notes summary svg').count(), 2);
   assert.equal(
     await catalogue.getAttribute('.photo-zoom img', 'src'),
     '/images/studio-24.webp',
   );
   await catalogue.goBack();
-  await catalogue
-    .locator('.category-nav')
-    .getByRole('button', { name: 'Pearl Nakshi', exact: true })
-    .click();
+  await catalogue.selectOption('[aria-label="Browse jewellery"]', 'pearl');
   assert.equal(await catalogue.locator('.products article').count(), 2);
   await catalogue.reload();
   await catalogue.waitForSelector('.products article');
   assert.equal(await catalogue.locator('.products article').count(), 2);
+  await catalogue.goto(base);
+  await catalogue.waitForSelector('.edit-rail');
+  for (const [i, [key, count]] of [
+    ['short', 4],
+    ['long', 6],
+    ['sets', 2],
+    ['combos', 6],
+  ].entries()) {
+    await catalogue.locator('.edit-rail button').nth(i).click();
+    await catalogue.waitForURL('**/catalogue?collection=' + key);
+    assert.equal(await catalogue.locator('.products article').count(), count);
+    await catalogue.goBack();
+    await catalogue.waitForSelector('.edit-rail');
+  }
+  await catalogue.goto(base + '/catalogue');
+  await catalogue.waitForSelector('.products article');
+  const first = catalogue.locator('.products article').first();
+  const save = first.locator('.save');
+  await catalogue.emulateMedia({ reducedMotion: 'no-preference' });
+  await save.evaluate((button) => {
+    button.addEventListener('animationstart', (event) => {
+      if (event.target.tagName === 'svg')
+        button.dataset.lastAnimation = event.animationName;
+    });
+  });
+  await save.click();
+  assert.equal(await save.getAttribute('aria-pressed'), 'true');
+  assert.match(await save.getAttribute('aria-label'), /^Remove /);
+  await catalogue.waitForSelector('.save[data-last-animation="heart-save"]');
+  await save.press('Space');
+  assert.equal(await save.getAttribute('aria-pressed'), 'false');
+  await catalogue.waitForSelector('.save[data-last-animation="heart-remove"]');
+  const week = catalogue.locator('.period-choice button').last();
+  await week.focus();
+  await catalogue.keyboard.down('Space');
+  await catalogue.waitForFunction(
+    () => Number(getComputedStyle(document.activeElement).scale) < 1,
+  );
+  await catalogue.keyboard.up('Space');
+  assert.equal(await week.getAttribute('aria-pressed'), 'true');
+  await catalogue.emulateMedia({ reducedMotion: 'reduce' });
+  await save.click();
+  assert.deepEqual(
+    await save
+      .locator('svg')
+      .evaluate((icon) => [
+        getComputedStyle(icon).fillOpacity,
+        getComputedStyle(icon).animationName,
+      ]),
+    ['1', 'none'],
+  );
+  await save.click();
+  await catalogue.emulateMedia({ reducedMotion: 'no-preference' });
+  const path = await first.locator('.product').getAttribute('href');
+  const itemForPrices = products.find((p) => '/product/' + p.id === path);
+  for (const days of [1, 3, 5, 7]) {
+    const period = catalogue
+      .locator('.period-choice button')
+      .nth([1, 3, 5, 7].indexOf(days));
+    await period.click();
+    assert.equal(await period.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      await first.locator('.modes strong').first().textContent(),
+      formatDKK(itemForPrices.rates[days]),
+    );
+    assert.equal(
+      await first.locator('.modes strong').last().textContent(),
+      formatDKK(itemForPrices.sale),
+    );
+  }
+  await catalogue.click('.event-choice button');
+  assert.equal(
+    await catalogue
+      .locator('dialog fieldset button[aria-pressed=true]')
+      .innerText(),
+    '7 days',
+  );
+  const chosenDate = addDays(today(), 31);
+  await catalogue.fill('dialog input[type=date]', chosenDate);
+  await catalogue.click('dialog .action');
+  await first.locator('.save').click();
+  assert.equal(
+    await first.locator('.save').getAttribute('aria-pressed'),
+    'true',
+  );
+  await first.locator('.modes button').first().click();
+  await catalogue.waitForSelector('.piece-page');
+  assert.equal(await catalogue.inputValue('#inspector-event-date'), chosenDate);
+  assert.equal(
+    await catalogue
+      .locator('.rental-fields button[aria-pressed=true]')
+      .innerText(),
+    '7 days',
+  );
   await catalogue.close();
+  for (const [width, height] of [
+    [1366, 625],
+    [1280, 570],
+  ]) {
+    const laptop = await b.newPage({
+      viewport: { width, height },
+      reducedMotion: 'reduce',
+    });
+    await laptop.goto(base);
+    const control = laptop.locator('.campaign .gold-button');
+    await control.waitFor();
+    const box = await control.boundingBox();
+    assert(
+      box.y >= 0 && box.y + box.height <= height,
+      'Catalogue button should be visible without scrolling at ' +
+        width +
+        'x' +
+        height +
+        ' ' +
+        JSON.stringify(box),
+    );
+    await laptop.close();
+  }
   const date = addDays(today(), 30);
   const item = quote(products, 'ac-pearl-long', true, 'rent', date, 1);
   const order = (items) =>
     api('orders', {
+      termsAccepted: true,
+      requestId: crypto.randomUUID(),
       demo: true,
       customer: 'QA',
       contact: 'test@example.org',
@@ -149,6 +268,8 @@ try {
   assert.equal(
     (
       await api('orders', {
+        termsAccepted: true,
+        requestId: crypto.randomUUID(),
         customer: 'QA',
         contact: 'test@example.org',
         demo: false,
@@ -240,6 +361,52 @@ try {
     assert.equal(await p.locator('.mast .brand-home img').isVisible(), true);
     await p.waitForTimeout(950);
     await shot('home');
+    assert.equal(await p.locator('.campaign canvas').count(), 0);
+    assert.equal(await p.locator('#bestsellers + #jewellery-3d').count(), 1);
+    assert.equal(await p.locator('.showcase-choices button').count(), 3);
+    assert.equal(
+      await p.locator('.showcase-stage .collection-canvas').count(),
+      0,
+    );
+    if (w === 1440) {
+      await p.evaluate(() => {
+        window.scrollSteps = 0;
+        window.addEventListener('scroll', () => window.scrollSteps++);
+      });
+      await p.click('.scroll-cue');
+      await p.waitForFunction(
+        () =>
+          Math.abs(
+            document.getElementById('edits').getBoundingClientRect().top - 80,
+          ) < 1,
+      );
+      assert(await p.evaluate(() => window.scrollSteps > 1));
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(
+        await p.evaluate(
+          () => getComputedStyle(document.documentElement).scrollBehavior,
+        ),
+        'auto',
+      );
+      assert.equal(
+        await p
+          .locator('.campaign-art')
+          .evaluate((el) => getComputedStyle(el).animationName),
+        'none',
+      );
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+    assert.equal(await p.locator('.showcase-preview img').count(), 3);
+    await p
+      .locator('#jewellery-3d')
+      .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await p.waitForSelector('.showcase-stage .collection-canvas');
+    await p.waitForSelector('.showcase-preview', { state: 'detached' });
+    assert.equal(
+      await p.getAttribute('.showcase-product a', 'href'),
+      '/product/ac-nakshi',
+    );
+    await shot('showcase');
     assert(!/DKK/.test(await p.locator('main').innerText()));
     assert(
       await p
@@ -271,6 +438,10 @@ try {
         await p.getAttribute('.feature-portrait', 'href'),
         '/product/ac-antique',
       );
+      assert.equal(
+        await p.getAttribute('.showcase-product a', 'href'),
+        '/product/ac-antique',
+      );
       await p.click('.feature-detail');
       await p.waitForSelector('.photo-strip');
       await p.click('[aria-label="Show photo 2"]');
@@ -284,6 +455,56 @@ try {
     await p.click('.gold-button');
     await p.waitForTimeout(1400);
     await shot('catalog');
+    assert.equal(await p.locator('.catalogue-heading .demo-note').count(), 1);
+    const alignment = await p
+      .locator('.products article')
+      .evaluateAll((cards) => {
+        const rows = new Map();
+        for (const card of cards) {
+          const bounds = (selector) =>
+            card.querySelector(selector).getBoundingClientRect();
+          const frame = bounds('.editorial-photo');
+          const heart = bounds('.save');
+          const actions = bounds('.modes');
+          const img = card.querySelector('.product img');
+          const image = img.getBoundingClientRect();
+          if (
+            image.left < frame.left - 0.5 ||
+            image.top < frame.top - 0.5 ||
+            image.right > frame.right + 0.5 ||
+            image.bottom > frame.bottom + 0.5 ||
+            image.width < frame.width * 0.85 ||
+            image.height < frame.height * 0.85
+          )
+            return 'Product image is cropped or undersized';
+          if (
+            !card.querySelector('.save svg') ||
+            heart.width < 44 ||
+            heart.height < 44
+          )
+            return 'Wishlist control is missing or too small';
+          if (
+            Math.abs(frame.width / frame.height - 0.8) > 0.001 ||
+            getComputedStyle(img).objectFit !== 'contain' ||
+            heart.top < frame.bottom - 1
+          )
+            return 'Photo or heart overlaps';
+          const line = [
+            frame.height,
+            heart.top,
+            bounds('h3').top,
+            actions.top,
+            actions.height,
+          ];
+          const prev = rows.get(frame.top);
+          if (prev && line.some((x, i) => Math.abs(prev[i] - x) > 1))
+            return 'Misaligned card row';
+          rows.set(frame.top, line);
+        }
+        return 'ok';
+      });
+    assert.equal(alignment, 'ok');
+    if (w <= 760) await p.click('.filter-toggle');
     await p.selectOption('select[aria-label="All subcategories"]', 'QA');
     assert.equal(await p.locator('.products article').count(), 1);
     await p.click('.products button:has-text("Buy")');
@@ -293,6 +514,13 @@ try {
     assert.equal(await p.locator('.campaign,dialog[open]').count(), 0);
     assert.equal(await p.getAttribute('.photo-zoom img', 'src'), cover);
     assert.equal(await p.locator('.photo-strip button').count(), 2);
+    assert(
+      await p
+        .locator('.photo-strip img')
+        .evaluateAll((images) =>
+          images.every((img) => getComputedStyle(img).objectFit === 'contain'),
+        ),
+    );
     await p.click('[aria-label="Show photo 2"]');
     assert.notEqual(await p.getAttribute('.photo-zoom img', 'src'), cover);
     await p.click('.photo-zoom');
@@ -334,6 +562,23 @@ try {
     await p.waitForSelector('.photo-zoom img');
     assert.equal(await p.locator('.piece-page canvas').count(), 0);
     await shot('detail');
+    const durations = p.locator('.piece-page .rental-fields button');
+    assert.deepEqual(await durations.allTextContents(), [
+      '1 day',
+      '3 days',
+      '5 days',
+      '7 days',
+    ]);
+    assert(
+      await durations.evaluateAll((buttons) =>
+        buttons.every(
+          (button) =>
+            button.scrollWidth <= button.clientWidth + 1 &&
+            button.scrollHeight <= button.clientHeight + 1,
+        ),
+      ),
+    );
+
     if (w === 1440) {
       const photo = p.locator('.piece-page .photo-zoom img');
       const before = await photo.boundingBox();
@@ -348,8 +593,15 @@ try {
       assert.equal((await photo.boundingBox()).height, before.height);
       assert.equal(await p.locator('.photo-preview').count(), 0);
     }
-    await p.click('button:has-text("Add rental to bag")');
+    await p.click('button:has-text("Add to cart")');
     await shot('bag');
+    assert.equal(
+      await p
+        .locator('.bag-item .editorial-photo img')
+        .first()
+        .evaluate((img) => getComputedStyle(img).objectFit),
+      'contain',
+    );
     if (w === 390) {
       await p.fill('input[name=customer]', 'Sample customer');
       await p.fill('input[name=contact]', 'shop@example.org');
@@ -360,9 +612,10 @@ try {
     await p.keyboard.press('Escape');
     await p.goBack();
     if (w === 390) {
+      await p.click('.filter-toggle[aria-expanded=false]');
       await p.selectOption('select[aria-label="All subcategories"]', 'QA');
       await p.click('.products button:has-text("Buy")');
-      await p.click('button:has-text("Add purchase to bag")');
+      await p.click('button:has-text("Add to cart")');
       assert.equal(
         await p.locator('.bag-item').getByText('Direct purchase').count(),
         1,
@@ -376,11 +629,50 @@ try {
     }
     if (w === 1440) {
       await p.goto(base);
-      await p.click('.experience');
-      await p.waitForSelector('.suite canvas');
-      await p.locator('.suite-rail button').nth(2).click();
-      await p.waitForSelector('.suite-2');
-      await p.click('.pair-links button');
+      await p.click('[aria-label="Jewellery menu"]');
+      await p.click('.house-menu a[href="#jewellery-3d"]');
+      await p.waitForSelector('.showcase-stage .collection-canvas');
+      const viewer = p.locator('.showcase-stage .collection-canvas');
+      await viewer.press('ArrowRight');
+      await viewer.press('Home');
+      await p.waitForFunction(
+        () =>
+          document.querySelector('.collection-canvas').style.opacity === '1',
+      );
+      await p.evaluate(() => {
+        const outgoing = document.querySelector('.outgoing-view');
+        new MutationObserver(() => {
+          if (outgoing.width > 1) outgoing.dataset.captured = 'true';
+        }).observe(outgoing, { attributes: true, attributeFilter: ['width'] });
+      });
+      await p.click('.showcase-choices button:has-text("Antique")');
+      assert.equal(
+        await p.getAttribute('.showcase-product a', 'href'),
+        '/product/ac-antique',
+      );
+      await p.waitForSelector(
+        '.outgoing-view[data-captured="true"][width="1"]',
+        { state: 'attached' },
+      );
+      assert.equal(
+        await p.getAttribute('.showcase', 'data-piece'),
+        'ac-antique',
+      );
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.click('.showcase-choices button:has-text("Matt Gold")');
+      await p.waitForFunction(
+        () =>
+          document.querySelector('.collection-canvas').style.opacity === '1',
+      );
+      assert.equal(await p.getAttribute('.outgoing-view', 'width'), '1');
+      assert.equal(
+        await p
+          .locator('.showcase')
+          .evaluate((el) => getComputedStyle(el, '::after').transitionDuration),
+        '0s',
+      );
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+      await p.click('.showcase-product a');
       await p.waitForURL('**/product/ac-matt');
       assert.equal(await p.locator('.piece-page canvas').count(), 0);
     }
@@ -430,6 +722,7 @@ try {
   console.log(
     'Admin rental, confirmation, receipt, return and deposit history passed',
   );
+  await checkCustomers(base, key, b);
   assert.deepEqual(errors, []);
 } finally {
   await b.close();

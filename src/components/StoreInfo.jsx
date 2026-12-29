@@ -1,16 +1,17 @@
+import PiecePhoto from './PiecePhoto';
 import { useRef, useState } from 'react';
-import { ArrowUpRight, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ChevronDown, ArrowUpRight, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useShop } from '../useShop';
 import { cardPhoto, whatsapp, productPath } from '../data/catalog';
+import JewelleryShowcase from './JewelleryShowcase';
+import PhotoSwap from './PhotoSwap';
 import './features.css';
 
 const portrait = (p) => p.photos.find((src) => src.startsWith('/images/worn-'));
 const pad = (n) => String(n).padStart(2, '0');
-export function Highlights() {
+export function Highlights({ featured }) {
   const { products } = useShop();
   const [position, setPosition] = useState(0);
-  const best = products.filter((p) => p.bestseller);
-  const featured = best.length ? best : products.filter((p) => p.model);
   const index = featured.length ? position % featured.length : 0;
   const piece = featured[index];
   const arrivals = products.slice(-3).reverse();
@@ -27,7 +28,8 @@ export function Highlights() {
     });
   }
   function step(delta) {
-    setPosition((index + delta + featured.length) % featured.length);
+    const next = (index + delta + featured.length) % featured.length;
+    setPosition(next);
   }
   return (
     <>
@@ -44,11 +46,19 @@ export function Highlights() {
           <div className="arrival-rail" ref={rail}>
             {arrivals.map((p) => (
               <a key={p.id} href={productPath(p)}>
-                <img
-                  loading="lazy"
-                  src={cardPhoto(portrait(p) || p.image)}
-                  alt={portrait(p) ? 'Model wearing ' + p.name : p.name}
-                />
+                {portrait(p) ? (
+                  <img
+                    loading="lazy"
+                    src={cardPhoto(portrait(p))}
+                    alt={'Model wearing ' + p.name}
+                  />
+                ) : (
+                  <PiecePhoto
+                    src={p.image}
+                    alt={p.name}
+                    sizes="(max-width: 760px) 90vw, min(30vw, 540px)"
+                  />
+                )}
                 <div>
                   <span className="label">{p.craft}</span>
                   <h3>{p.name}</h3>
@@ -76,15 +86,11 @@ export function Highlights() {
         <section
           id="bestsellers"
           className="spotlight"
-          aria-label={best.length ? 'Bestsellers' : 'In the spotlight'}
+          aria-label="In the spotlight"
         >
           <div className="feature-spread">
-            <a
-              key={piece.id}
-              className="feature-portrait"
-              href={productPath(piece)}
-            >
-              <img
+            <a className="feature-portrait" href={productPath(piece)}>
+              <PhotoSwap
                 loading="lazy"
                 src={portrait(piece) || piece.image}
                 alt={
@@ -94,21 +100,23 @@ export function Highlights() {
             </a>
             <div className="feature-copy">
               <h2>
-                {best.length ? (
-                  'Bestsellers'
-                ) : (
-                  <>
-                    In the <em>spotlight</em>
-                  </>
-                )}
+                In the <em>spotlight</em>
               </h2>
+              <div className="feature-stage">
+                <a href={productPath(piece)}>
+                  <PhotoSwap
+                    loading="lazy"
+                    src={cardPhoto(piece.image)}
+                    alt={piece.name}
+                  />
+                </a>
+              </div>
               <a
                 className="feature-detail"
                 href={productPath(piece)}
                 key={piece.id}
                 aria-live="polite"
               >
-                <img loading="lazy" src={cardPhoto(piece.image)} alt="" />
                 <h3>{piece.name}</h3>
                 <span className="see-pieces">
                   View piece <ArrowUpRight size={16} />
@@ -137,6 +145,11 @@ export function Highlights() {
           </div>
         </section>
       )}
+      <JewelleryShowcase
+        featured={featured}
+        index={index}
+        onSelect={setPosition}
+      />
     </>
   );
 }
@@ -145,7 +158,9 @@ export function Terms() {
   return (
     <div className="policy">
       {settings.demo && (
-        <p>Draft terms for sample orders. No payment will be taken.</p>
+        <p className="demo-note">
+          Test orders only &middot; No payment will be taken
+        </p>
       )}
       {Object.entries({
         rental: 'Rental terms',
@@ -154,7 +169,10 @@ export function Terms() {
         returns: 'Returns',
       }).map(([key, title]) => (
         <details key={key}>
-          <summary>{title}</summary>
+          <summary>
+            {title}
+            <ChevronDown size={18} />
+          </summary>
           <p>{settings[key]}</p>
         </details>
       ))}
@@ -165,41 +183,46 @@ export function StoreInfo() {
   const { settings: s } = useShop();
   return (
     <section className="page-block information">
-      <div id="reviews">
-        <h2>Customer Reviews</h2>
-        {s.reviews.trim() ? (
-          s.reviews
+      {s.reviews.trim() && (
+        <div id="reviews">
+          <h2>Customer Reviews</h2>
+          {s.reviews
             .split('\n')
             .filter(Boolean)
-            .map((review, i) => <blockquote key={i}>{review}</blockquote>)
-        ) : (
-          <p>No customer reviews published yet.</p>
-        )}
-      </div>
-      <div id="contact">
-        <h2>Contact Us</h2>
-        <p>Aabharana Closet · Denmark</p>
-        {s.email && (
-          <a className="under" href={'mailto:' + s.email}>
-            {s.email}
-          </a>
-        )}
-        {s.whatsapp ? (
-          <a
-            className="under"
-            href={whatsapp(
-              s.whatsapp,
-              'Hello Aabharana Closet, I have a jewellery enquiry.',
-            )}
-          >
-            WhatsApp +{s.whatsapp}
-          </a>
-        ) : (
-          <p>Business contact details pending.</p>
-        )}
-      </div>
+            .map((review, i) => (
+              <blockquote key={i}>{review}</blockquote>
+            ))}
+        </div>
+      )}
+      {(s.email || s.whatsapp) && (
+        <div id="contact">
+          <h2>Contact Us</h2>
+          <p>Aabharana Closet · Denmark</p>
+          {s.email && (
+            <a className="under" href={'mailto:' + s.email}>
+              {s.email}
+            </a>
+          )}
+          {s.whatsapp && (
+            <a
+              className="under"
+              href={whatsapp(
+                s.whatsapp,
+                'Hello Aabharana Closet, I have a jewellery enquiry.',
+              )}
+            >
+              WhatsApp +{s.whatsapp}
+            </a>
+          )}
+        </div>
+      )}
       <div id="terms">
-        <h2>Terms and Conditions</h2>
+        <div>
+          <p className="label">Client care</p>
+          <h2>
+            Terms &amp; <em>conditions</em>
+          </h2>
+        </div>
         <Terms />
       </div>
     </section>
