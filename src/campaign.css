@@ -74,10 +74,13 @@
   }
 }
 
+.showcase-track {
+  --pin: min(78px, var(--head));
+  scroll-margin-top: var(--pin);
+}
 .showcase {
   position: relative;
   isolation: isolate;
-  scroll-margin-top: min(78px, var(--head));
   text-align: center;
   color: #fff8ed;
   border-top: 1px solid #ebca8a45;
@@ -190,23 +193,17 @@
 .showcase-preview {
   position: absolute;
   inset: 0;
-  container-type: size;
   /* Match the canvas viewport, including transparent earring margins. */
   overflow: clip;
   pointer-events: none;
 }
 .showcase-preview img {
   position: absolute;
+  max-width: none;
   top: 50%;
   left: 50%;
   translate: -50% -50%;
   aspect-ratio: 1;
-}
-.showcase-preview img:first-child {
-  left: 11%;
-}
-.showcase-preview img:last-child {
-  left: 89%;
 }
 .showcase-hint {
   gap: 9px;
@@ -262,5 +259,40 @@
   .showcase-product {
     margin-top: 8px;
     font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .showcase-track::after {
+    content: '';
+    display: block;
+    height: clamp(380px, 76svh, 880px);
+  }
+  .showcase {
+    position: sticky;
+    top: var(--pin);
+    min-height: calc(100svh - var(--pin));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-block: clamp(12px, 2svh, 28px);
+  }
+  @media (max-height: 585px) {
+    .showcase {
+      padding-block: 6px;
+    }
+    .showcase h2 {
+      font-size: 28px;
+    }
+    .showcase-stage {
+      height: clamp(110px, 100svh - var(--pin) - 168px, 48svh);
+    }
+    .showcase :is(.showcase-choices, .showcase-stage, .showcase-product) {
+      margin-top: 0;
+    }
+    .showcase-product {
+      font-size: 20px;
+      min-height: 0;
+    }
   }
 }

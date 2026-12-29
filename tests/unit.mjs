@@ -26,6 +26,35 @@ import {
 import { settlement, orderAmounts } from '../src/data/settlement.js';
 import { acceptNotification } from '../server/webhook.js';
 import { checkoutCart } from '../server/accounts.js';
+import { pairingLayout } from '../src/components/pairingLayout.js';
+import { suites } from '../src/components/pairings.js';
+import bounds from '../src/components/bounds.json' with { type: 'json' };
+
+test('scroll brings both earrings inward without clipping or crossing the necklace', () => {
+  const size = ([x, y]) => ({ x, y });
+  for (const { main, pair } of suites) {
+    const necklace = size(bounds[main]);
+    const ear = size(bounds[pair]);
+    for (const [w, h] of [[320, 240], [945, 459], [410, 144]]) {
+      const at = (p) => pairingLayout(w, h, necklace, ear, p);
+      let last = at(0);
+      for (let step = 1; step <= 100; step++) {
+        const frame = at(step / 100);
+        const { spread, earScale, earY, necklaceScale, necklaceY } = frame;
+        const halfEar = ear.x * earScale / 2;
+        assert(spread <= last.spread && earScale >= last.earScale);
+        assert(spread + halfEar <= w / 2);
+        assert(Math.abs(earY) + ear.y * earScale / 2 <= h / 2);
+        assert(necklaceY + necklace.y * necklaceScale / 2 <= h / 2);
+        assert(spread - halfEar > necklace.x * necklaceScale / 2);
+        last = frame;
+      }
+      assert.equal(last.necklaceScale, 0);
+      assert(last.spread < w / 4);
+      assert.deepEqual(at(0), at(-1));
+    }
+  }
+});
 
 const piece = {
   id: 'a',

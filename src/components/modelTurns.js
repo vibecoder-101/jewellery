@@ -70,7 +70,9 @@ export function turnRenderer(canvas) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(ratio, 0, 0, ratio, canvas.width / 2, canvas.height / 2);
-      for (const child of scene.children) child.userData.paint?.(ctx);
+      for (const child of scene.children) {
+        if (child.visible) child.userData.paint?.(ctx);
+      }
     },
     dispose() {},
   };

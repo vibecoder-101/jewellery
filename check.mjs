@@ -452,6 +452,20 @@ try {
       '/product/ac-nakshi',
     );
     await shot('showcase');
+    const pinned = await p.locator('#jewellery-3d').evaluate(async (track) => {
+      const panel = track.querySelector('.showcase');
+      const distance = track.offsetHeight - panel.offsetHeight;
+      const start = window.scrollY;
+      const positions = [];
+      for (const fraction of [0, 0.5, 1, 0]) {
+        scrollTo({ top: start + fraction * distance, behavior: 'instant' });
+        await new Promise(requestAnimationFrame);
+        positions.push(panel.getBoundingClientRect().top);
+      }
+      return { distance, positions };
+    });
+    assert(pinned.distance > 0);
+    assert(Math.max(...pinned.positions) - Math.min(...pinned.positions) < 2);
     assert(!/DKK/.test(await p.locator('main').innerText()));
     assert(
       await p
@@ -704,6 +718,11 @@ try {
         'ac-antique',
       );
       await p.emulateMedia({ reducedMotion: 'reduce' });
+      assert(
+        await p.locator('#jewellery-3d').evaluate(
+          (track) => track.offsetHeight === track.firstElementChild.offsetHeight,
+        ),
+      );
       await p.click('.showcase-choices button:has-text("Matt Gold")');
       await p.waitForFunction(
         () =>

@@ -34,26 +34,6 @@
       }
     }
 
-    /* The compositor carries the whole set while the 3D renderer rests. */
-    .showcase {
-      view-timeline-name: --jewellery;
-    }
-    .showcase-stage {
-      animation: jewellery-drift linear both;
-      animation-timeline: --jewellery;
-    }
-    @keyframes jewellery-drift {
-      0% {
-        transform: translateY(14px);
-      }
-      46%,
-      54% {
-        transform: translateY(0);
-      }
-      100% {
-        transform: translateY(-14px);
-      }
-    }
     .campaign {
       view-timeline-name: --campaign;
     }

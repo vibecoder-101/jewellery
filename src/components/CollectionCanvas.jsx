@@ -40,6 +40,7 @@ function Stage({
   zoom = 1,
   turn = 0,
   paired,
+  progress,
   onFail,
   label,
   onReady,
@@ -160,15 +161,8 @@ function Stage({
     }
     document.addEventListener('visibilitychange', visibilityChange);
     reduced.addEventListener('change', wake);
-    function pauseDuringScroll() {
-      if (!visible || (raf == null && !resumeTimer)) return;
-      cancelAnimationFrame(raf);
-      raf = null;
-      clearTimeout(resumeTimer);
-      resumeTimer = setTimeout(resume, 110);
-    }
-    if (paired)
-      window.addEventListener('scroll', pauseDuringScroll, { passive: true });
+    // Scrubbing needs one frame per change, without restarting the idle drift.
+    const unsubscribe = progress?.on('change', schedule);
     const fromPreview = !!onReady && outgoing?.width === 1;
     if (fromPreview) onReady(false);
     function draw(now) {
@@ -196,7 +190,7 @@ function Stage({
       if (remaining > 0) schedule();
       else last = null;
       if (gallery) {
-        gallery.draw(time, state, enter);
+        gallery.draw(time, state, enter, still ? 0 : (progress?.get() ?? 0));
       } else {
         mag +=
           (controls.current.zoom - mag) *
@@ -234,9 +228,7 @@ function Stage({
         clearTimeout(resumeTimer);
         raf = resumeTimer = null;
         visible = entry.isIntersecting && entry.intersectionRatio > 0;
-        if (paired && visible && (fromPreview || start != null))
-          resumeTimer = setTimeout(resume, 100);
-        else resume();
+        if (visible) schedule();
       },
       { threshold: 0.001 },
     );
@@ -249,7 +241,7 @@ function Stage({
       visibility.disconnect();
       observer.disconnect();
       clearTimeout(resumeTimer);
-      window.removeEventListener('scroll', pauseDuringScroll);
+      unsubscribe?.();
       cancelAnimationFrame(raf);
       motion.dispose();
       surface.removeEventListener('webglcontextlost', fail);
@@ -272,7 +264,7 @@ function Stage({
       }
       gallery?.dispose();
     };
-  }, [id, paired, onFail, turns, onReady]);
+  }, [id, paired, onFail, turns, onReady, progress]);
   return (
     <>
       <canvas
