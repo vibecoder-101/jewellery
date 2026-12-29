@@ -55,6 +55,10 @@
   top: 50%;
   transform: translateY(-50%);
 }
+/* Keep the controls below the full width of the vaddanam. */
+.photo-gallery[data-category='belts'] :is(.photo-prev, .photo-next) {
+  top: 72%;
+}
 .photo-prev {
   left: 8px;
 }

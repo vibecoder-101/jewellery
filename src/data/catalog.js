@@ -170,6 +170,12 @@ export const cardPhoto = (url) =>
     .replace('/images/closet-', '/images/preview-')
     .replace('/images/worn-', '/images/look-')
     .replace(/^\/images\/studio-(\d+)\.webp$/, '/images/card-$1.webp');
+export function photoSources(url) {
+  const match = /^\/images\/(studio|worn)-\d+\.webp$/.exec(url);
+  if (!match) return undefined;
+  const width = match[1] === 'worn' ? 640 : 630;
+  return `${cardPhoto(url)} ${width}w, ${url} 1122w`;
+}
 export function setPhoto(piece) {
   return (
     piece.photos.find((url) => url === '/images/studio-231650310.webp') ||

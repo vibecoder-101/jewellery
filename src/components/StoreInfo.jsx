@@ -2,7 +2,7 @@ import PiecePhoto from './PiecePhoto';
 import { useRef, useState } from 'react';
 import { ChevronDown, ArrowUpRight, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useShop } from '../useShop';
-import { cardPhoto, whatsapp, productPath } from '../data/catalog';
+import { cardPhoto, photoSources, whatsapp, productPath } from '../data/catalog';
 import JewelleryShowcase from './JewelleryShowcase';
 import PhotoSwap from './PhotoSwap';
 import './features.css';
@@ -105,6 +105,8 @@ export function Highlights({ featured }) {
             <a className="feature-portrait" href={productPath(piece)}>
               <PhotoSwap
                 loading="lazy"
+                srcSet={photoSources(portrait(piece) || piece.image)}
+                sizes="(max-width: 760px) 100vw, min(50vw, 840px)"
                 src={portrait(piece) || piece.image}
                 alt={
                   portrait(piece) ? 'Model wearing ' + piece.name : piece.name

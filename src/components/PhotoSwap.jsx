@@ -5,7 +5,7 @@ import './photoSwap.css';
 export default function PhotoSwap({ src, onLoad, ...props }) {
   const [frame, setFrame] = useState({});
   const waiting = frame.current !== src;
-  const previous = waiting ? frame.current : frame.previous;
+  const previous = waiting ? frame.loaded : frame.previous;
   return (
     <>
       <img
@@ -17,13 +17,18 @@ export default function PhotoSwap({ src, onLoad, ...props }) {
         }
         onLoad={(event) => {
           onLoad?.(event);
+          // Reuse the rendition chosen by the browser during the crossfade.
+          const loaded = event.currentTarget.currentSrc || src;
           const fade = !matchMedia('(prefers-reduced-motion: reduce)').matches;
           setFrame((last) => ({
             current: src,
-            previous: fade && src !== last.current ? last.current : undefined,
+            loaded,
+            previous: fade && src !== last.current ? last.loaded : undefined,
           }));
         }}
-        onAnimationEnd={() => setFrame({ current: src })}
+        onAnimationEnd={() =>
+          setFrame((last) => ({ ...last, previous: undefined }))
+        }
         onError={() => setFrame({})}
       />
       {previous && (

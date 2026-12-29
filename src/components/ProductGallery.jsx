@@ -2,9 +2,16 @@ import { createPortal } from 'react-dom';
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import HouseDialog from './HouseDialog';
-import { cardPhoto } from '../data/catalog';
+import { cardPhoto, photoSources } from '../data/catalog';
 import PhotoSwap from './PhotoSwap';
 import './gallery.css';
+
+// This accessory belongs only to these specific ear-chain portraits.
+const styledWithChain = new Set([
+  '/images/worn-004027697.webp',
+  '/images/worn-004140043.webp',
+  '/images/worn-004230647.webp',
+]);
 
 export default function ProductGallery({ piece }) {
   const [selected, select] = useState(0);
@@ -29,6 +36,7 @@ export default function ProductGallery({ piece }) {
     return (
       <div
         className="photo-gallery"
+        data-category={piece.category}
         role="group"
         aria-label={name + ' photos'}
         onKeyDown={(e) => {
@@ -66,6 +74,12 @@ export default function ProductGallery({ piece }) {
           >
             <PhotoSwap
               draggable={false}
+              srcSet={full ? undefined : photoSources(photos[index])}
+              sizes={
+                full
+                  ? undefined
+                  : '(max-width: 820px) min(87vw, 480px), min(45vw, 704px)'
+              }
               onLoad={(e) => {
                 const img = e.currentTarget;
                 img
@@ -113,6 +127,7 @@ export default function ProductGallery({ piece }) {
         {source && (
           <p className="photo-source" aria-live="polite">
             {source}
+            {styledWithChain.has(photos[index]) && ' · Neck chain not included'}
           </p>
         )}
         {count > 1 && (

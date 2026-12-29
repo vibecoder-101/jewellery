@@ -72,6 +72,24 @@ try {
   for (const u of clientShots)
     assert(fs.existsSync('dist' + u.replace('/closet-', '/preview-')));
   const catalogue = await b.newPage({ viewport: { width: 390, height: 844 } });
+  await catalogue.goto(base + '/product/ac-pearl-drape');
+  await catalogue.locator('button[title="View on model"]').click();
+  const photo = catalogue.locator('.piece-portrait .photo-zoom img');
+  const loadedPhoto = (locator) =>
+    locator.evaluate(async (img) => {
+      await img.decode();
+      return new URL(img.currentSrc).pathname;
+    });
+  assert.equal(await loadedPhoto(photo), '/images/look-004140043.webp');
+  assert.match(await catalogue.innerText('.photo-source'), /Neck chain not included/);
+  await catalogue.click('.photo-zoom');
+  assert.equal(
+    await loadedPhoto(catalogue.locator('.photo-preview .photo-zoom img')),
+    '/images/worn-004140043.webp',
+  );
+  await catalogue.keyboard.press('Escape');
+  await catalogue.click('.piece-portrait .photo-prev');
+  assert.doesNotMatch(await catalogue.innerText('.photo-source'), /Neck chain/);
   await catalogue.goto(base + '/catalogue?collection=combos');
   await catalogue.waitForSelector('.products article');
   assert.equal(await catalogue.locator('.products article').count(), 11);

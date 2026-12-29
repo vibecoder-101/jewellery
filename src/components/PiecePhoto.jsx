@@ -1,4 +1,4 @@
-import { cardPhoto } from '../data/catalog';
+import { cardPhoto, photoSources } from '../data/catalog';
 
 // Clear velvet around the complete set (left, top, right, bottom), in percent
 // of the studio master. Its smaller card rendition has the same composition.
@@ -63,8 +63,8 @@ export default function PiecePhoto({
       <img
         src={card}
         decoding="async"
-        srcSet={studio ? card + ' 630w, ' + src + ' 1122w' : undefined}
-        sizes={studio ? sizes : undefined}
+        srcSet={photoSources(src)}
+        sizes={sizes}
         className={bounds ? 'velvet-photo' : undefined}
         style={bounds ? placement(bounds) : undefined}
         loading={loading}
