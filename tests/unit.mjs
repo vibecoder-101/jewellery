@@ -1,3 +1,8 @@
+import {
+  catalogueUpdate,
+  inventory,
+  studioUpdates,
+} from '../server/inventory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +15,14 @@ import {
   updateOrder,
   validateSettingsPayload,
 } from '../server/logic.js';
-import { quote, today, addDays, shoppingGroups } from '../src/data/catalog.js';
+import {
+  quote,
+  today,
+  addDays,
+  shoppingGroups,
+  setPhoto,
+  galleryPhotos,
+} from '../src/data/catalog.js';
 import { settlement, orderAmounts } from '../src/data/settlement.js';
 import { acceptNotification } from '../server/webhook.js';
 import { checkoutCart } from '../server/accounts.js';
@@ -153,19 +165,19 @@ test('category rename preserves ID, settings edits cannot discard categories', (
   const stock = [{ ...piece, category: id, subcategory: 'Hair ornaments' }];
   const renamed = changeCategories(added, stock, {
     id,
-    label: 'Hair jewellery',
+    label: 'Bridal pins',
   });
   assert.equal(
     shoppingGroups(stock, date, 1, renamed.categories).find((g) => g.id === id)
       .label,
-    'Hair jewellery',
+    'Bridal pins',
   );
   assert.deepEqual(
     validateSettingsPayload(defaults, renamed).categories,
     renamed.categories,
   );
   for (const invalid of [
-    { label: 'hair JEWELLERY' },
+    { label: 'bridal PINS' },
     { label: '   ' },
     { label: 'View all' },
     { id, remove: true },
@@ -259,4 +271,158 @@ test('late receipt after cancellation exposes the refund due and protects the pa
   assert.equal(settlement(order).action, 'refund');
   assert(acceptNotification(order, { ...event, eventId: 'another' }).duplicate);
   assert.equal(order.payments.length, 1);
+});
+
+test('December upgrade preserves edited products and does not repeat or publish unpriced stock in a live shop', () => {
+  const old = [...inventory, { ...piece, id: 'admin-test', sku: 'CUSTOM' }];
+  const custom = { id: 'cat-custom', label: 'Gift pieces' };
+  const existing = { ...defaults, categories: [custom] };
+  const upgrade = catalogueUpdate(existing, old, true);
+  assert.equal(upgrade.added.length, 35);
+  assert.deepEqual(upgrade.retired, []);
+  assert(upgrade.updated.categories.includes(custom));
+  assert(upgrade.updated.categories.some((c) => c.id === 'black-beads'));
+  assert.equal(
+    catalogueUpdate(upgrade.updated, [...old, ...upgrade.added], true).added
+      .length,
+    0,
+  );
+  assert(
+    catalogueUpdate({ ...existing, demo: false }, old, true).added.every(
+      (p) => !p.active,
+    ),
+  );
+});
+test('Black Beads are purchase only, including new admin uploads and crafted set requests', () => {
+  const stock = catalogueUpdate(defaults, []).added.map((p) => ({
+    ...p,
+    bookedRanges: [],
+  }));
+  const beads = stock.filter((p) => p.category === 'black-beads');
+  assert.equal(beads.length, 13);
+  for (const p of beads) {
+    assert.equal(quote(stock, p.id, false, 'rent', date, 1), null);
+    const line = quote(stock, p.id, false, 'buy', '', 1);
+    assert.equal(line.deposit, 0);
+    assert.throws(
+      () => submit({ items: [{ ...line, mode: 'rent', date }] }, stock),
+      /purchase only/,
+    );
+    assert.equal(submit({ items: [line] }, stock).order.items[0].fee, p.sale);
+  }
+  const newItem = validateProductPayload(
+    {
+      ...beads[0],
+      id: undefined,
+      sku: 'BB-NEW',
+      rates: undefined,
+      deposit: undefined,
+    },
+    stock,
+  );
+  assert.equal(newItem.deposit, 0);
+  assert.deepEqual(newItem.rates, {});
+  assert.throws(() =>
+    validateProductPayload({ ...stock[0], members: [beads[0].id] }, stock),
+  );
+  assert.throws(() =>
+    validateProductPayload({ ...beads[0], members: [stock[0].id] }, stock),
+  );
+});
+test('the bridal set reserves both necklaces and its belt together', () => {
+  const stock = catalogueUpdate(defaults, []).added.map((p) => ({
+    ...p,
+    bookedRanges: [],
+  }));
+  const combo = quote(stock, 'ac-replica-choker', true, 'rent', date, 3);
+  assert.deepEqual(combo.ids, [
+    'ac-replica-choker',
+    'ac-replica-long',
+    'ac-cz-belt',
+  ]);
+  assert.throws(
+    () =>
+      submit(
+        { items: [combo, quote(stock, 'ac-cz-belt', false, 'rent', date, 1)] },
+        stock,
+      ),
+    /overlapping/,
+  );
+});
+
+test('Studio covers upgrade original galleries once and preserve admin changes', () => {
+  const products = catalogueUpdate(defaults, [], true).added;
+  const previous = products.map((p) => {
+    const photos = p.photos.filter((url) => url.startsWith('/images/closet-'));
+    return { ...p, photos, image: photos[0], sale: 211, active: false };
+  });
+  const upgraded = studioUpdates(previous);
+  assert.equal(upgraded.length, 35);
+  for (const [i, p] of upgraded.entries()) {
+    assert.deepEqual(p, {
+      ...previous[i],
+      image: products[i].image,
+      photos: products[i].photos,
+    });
+    assert.equal(p.image, previous[i].image.replace('/closet-', '/studio-'));
+    assert.deepEqual(
+      p.photos.filter((u) => u.startsWith('/images/closet-')),
+      previous[i].photos,
+    );
+  }
+  assert.equal(
+    setPhoto(upgraded.find((p) => p.members.length === 2)),
+    '/images/studio-231650310.webp',
+  );
+  const p = previous[1];
+  assert.deepEqual(
+    studioUpdates([
+      ...upgraded,
+      { ...p, photos: [...p.photos, '/media/custom.webp'] },
+      { ...previous[2], image: '/media/edited.webp' },
+      { ...previous[3], sku: 'CUSTOM' },
+    ]),
+    [],
+  );
+});
+
+test('Model photographs update only untouched studio galleries and follow the chosen bridal option', () => {
+  const expected = catalogueUpdate(defaults, [], true).added;
+  const old = expected.map((p) => ({
+    ...p,
+    sale: 111,
+    active: false,
+    photos: p.photos.filter((u) => !u.startsWith('/images/worn-')),
+  }));
+  const updated = studioUpdates(old, true);
+  assert.equal(updated.length, 35);
+  for (const [index, p] of updated.entries()) {
+    assert.deepEqual(p, { ...old[index], photos: expected[index].photos });
+    assert.equal(p.photos[1], p.image.replace('/studio-', '/worn-'));
+  }
+  const edited = {
+    ...old[1],
+    photos: [...old[1].photos, '/media/upload.webp'],
+  };
+  const removed = {
+    ...old[2],
+    photos: old[2].photos.slice(1),
+    image: old[2].photos[1],
+  };
+  assert.deepEqual(studioUpdates([...updated, edited, removed], true), []);
+  const choker = updated.find((p) => p.id === 'ac-replica-choker');
+  for (const set of [false, true]) {
+    const gallery = galleryPhotos(choker, set);
+    assert.equal(gallery[0], set ? setPhoto(choker) : choker.image);
+    assert.equal(gallery[1], gallery[0].replace('/studio-', '/worn-'));
+    assert.equal(
+      gallery.filter((u) => u.startsWith('/images/worn-')).length,
+      1,
+    );
+    assert.equal(
+      gallery.filter((u) => u.startsWith('/images/closet-')).length,
+      6,
+    );
+    assert.equal(gallery.length, new Set(gallery).size);
+  }
 });

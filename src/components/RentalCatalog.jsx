@@ -12,7 +12,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import {
-  checkPieceAvailability,
+  buyOnly,
+  available,
   formatDKK,
   formatShortDate,
   productPath,
@@ -58,6 +59,12 @@ export default function RentalCatalog({
   onResetFilters,
 }) {
   const { products, settings } = useShop();
+  const purchaseOnly =
+    selectedCategory === 'black-beads' ||
+    (entries.length > 0 && entries.every(buyOnly));
+  const heading =
+    groups.find((g) => g.id === selectedCategory)?.label ||
+    settings.categories.find((c) => c.id === selectedCategory)?.label;
   const filterCount = [
     sub !== 'All',
     selectedOccasion !== 'All',
@@ -77,6 +84,8 @@ export default function RentalCatalog({
         <h1>
           {wishlistOnly ? (
             'Your wishlist'
+          ) : heading ? (
+            <em>{heading}</em>
           ) : (
             <>
               Jewellery <em>catalogue</em>
@@ -92,33 +101,44 @@ export default function RentalCatalog({
       <div
         className="catalogue-tools"
         role="group"
-        aria-label="Rental dates and jewellery filters"
+        aria-label={
+          purchaseOnly
+            ? 'Jewellery filters'
+            : 'Rental dates and jewellery filters'
+        }
       >
-        <div className="dates">
-          <div className="event-choice">
-            <span>Event date</span>
-            <button
-              onClick={onOpenDateModal}
-              aria-haspopup="dialog"
-              aria-label={
-                'Event date, ' + (formatShortDate(eventDate) || 'Choose date')
-              }
-            >
-              <CalendarDays size={17} />
-              {formatShortDate(eventDate) || 'Choose date'}
-              <ChevronDown size={14} />
-            </button>
+        {purchaseOnly ? (
+          <div className="dates purchase-note">
+            Modern Black Beads &middot; Single chains available for purchase
+            only
           </div>
-          <div className="period-choice">
-            <span>Rental period</span>
-            <div role="group" aria-label="Rental period">
-              <RentalPeriodButtons
-                rentalTier={rentalTier}
-                setRentalTier={setRentalTier}
-              />
+        ) : (
+          <div className="dates">
+            <div className="event-choice">
+              <span>Event date</span>
+              <button
+                onClick={onOpenDateModal}
+                aria-haspopup="dialog"
+                aria-label={
+                  'Event date, ' + (formatShortDate(eventDate) || 'Choose date')
+                }
+              >
+                <CalendarDays size={17} />
+                {formatShortDate(eventDate) || 'Choose date'}
+                <ChevronDown size={14} />
+              </button>
+            </div>
+            <div className="period-choice">
+              <span>Rental period</span>
+              <div role="group" aria-label="Rental period">
+                <RentalPeriodButtons
+                  rentalTier={rentalTier}
+                  setRentalTier={setRentalTier}
+                />
+              </div>
             </div>
           </div>
-        </div>
+        )}
         <div className="catalogue-browse">
           <label className="select-wrap">
             <select
@@ -209,17 +229,14 @@ export default function RentalCatalog({
       ) : (
         <div className="products">
           {items.map((piece, i) => {
-            const availability = checkPieceAvailability(
-              piece,
-              eventDate,
-              rentalTier,
-            );
-
-            const rent = formatDKK(piece.rates[rentalTier]);
-            const buy = formatDKK(piece.sale);
             const saved = wishlist.includes(piece.id);
-            const reserved =
-              eventDate && !(piece.setOpen ?? availability.available);
+            const saleOnly = buyOnly(piece);
+            const rent = saleOnly ? null : formatDKK(piece.rates[rentalTier]);
+            const buy = formatDKK(piece.sale);
+            const reserved = !(
+              piece.setOpen ??
+              available(piece, saleOnly ? 'buy' : 'rent', eventDate, rentalTier)
+            );
             return (
               <article key={piece.id}>
                 <a
@@ -241,7 +258,8 @@ export default function RentalCatalog({
                   <p className="product-type">
                     {reserved ? (
                       <strong>
-                        <CalendarClock size={14} /> Reserved
+                        <CalendarClock size={14} />{' '}
+                        {saleOnly ? 'Unavailable' : 'Reserved'}
                       </strong>
                     ) : (
                       <>
@@ -255,19 +273,21 @@ export default function RentalCatalog({
                   <h3>{piece.name}</h3>
                 </a>
                 <div className="modes">
-                  <button
-                    aria-label={
-                      'Rent ' +
-                      piece.name +
-                      ' for ' +
-                      rentalTier +
-                      (rentalTier === 1 ? ' day, ' : ' days, ') +
-                      rent
-                    }
-                    onClick={() => onOpenInspector(piece)}
-                  >
-                    Rent <strong>{rent}</strong>
-                  </button>
+                  {!saleOnly && (
+                    <button
+                      aria-label={
+                        'Rent ' +
+                        piece.name +
+                        ' for ' +
+                        rentalTier +
+                        (rentalTier === 1 ? ' day, ' : ' days, ') +
+                        rent
+                      }
+                      onClick={() => onOpenInspector(piece)}
+                    >
+                      Rent <strong>{rent}</strong>
+                    </button>
+                  )}
                   <button
                     aria-label={'Buy ' + piece.name + ', ' + buy}
                     onClick={() => onOpenInspector(piece, 'buy')}

@@ -457,3 +457,28 @@
     letter-spacing: 0.13em;
   }
 }
+
+.catalogue-page .products .modes button:only-child {
+  grid-column: 1/-1;
+}
+.purchase-price {
+  margin: 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+  border-block: 1px solid var(--line);
+  color: var(--wine);
+}
+.purchase-price strong {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 400;
+}
+.purchase-note {
+  color: var(--wine);
+  line-height: 1.6;
+}
+.catalogue-page .catalogue-tools .purchase-note {
+  display: block;
+}

@@ -6,6 +6,7 @@ import {
   today,
   quote,
   RENTAL_TIERS,
+  buyOnly,
   CATEGORIES,
   getRentalWindow,
 } from '../src/data/catalog.js';
@@ -334,6 +335,10 @@ export function validateAndBuildOrder(body, products, settings) {
         'Choose a valid rental date.',
       );
     }
+    ensure(
+      !(mode === 'rent' && buyOnly(byId.get(id))),
+      'Black Beads are available for purchase only.',
+    );
     const line = quote(working, id, set, mode, date, days);
     ensure(
       line?.open,
@@ -444,9 +449,21 @@ export function validateProductPayload(b, products, categories = CATEGORIES) {
     Array.isArray(b.occasion) && b.occasion.length <= 40,
     'Check occasions.',
   );
-  const rates = Object.fromEntries(
-    RENTAL_TIERS.map((t) => [t.id, money(b.rates?.[t.id], 0.01)]),
+  const purchaseOnly = buyOnly(b);
+  ensure(
+    !purchaseOnly ||
+      (!b.members.length && !products.some((p) => p.members?.includes(id))),
+    'Black Beads are sold individually. Remove the piece from sets first.',
   );
+  ensure(
+    !b.members.some((key) => buyOnly(products.find((p) => p.id === key))),
+    'Black Beads cannot be added to rental sets.',
+  );
+  const rates = purchaseOnly
+    ? {}
+    : Object.fromEntries(
+        RENTAL_TIERS.map((t) => [t.id, money(b.rates?.[t.id], 0.01)]),
+      );
   const images = b.photos ?? [b.image];
   ensure(
     Array.isArray(images) && images.length > 0 && images.length <= 30,
@@ -471,7 +488,7 @@ export function validateProductPayload(b, products, categories = CATEGORIES) {
     model: !!old?.model && old.image === photos[0],
     rates,
     sale: money(b.sale, 0.01),
-    deposit: money(b.deposit),
+    deposit: purchaseOnly ? 0 : money(b.deposit),
     members: [...new Set(b.members)],
     active: !!b.active,
     bestseller: !!b.bestseller,

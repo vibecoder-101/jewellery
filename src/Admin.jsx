@@ -28,6 +28,8 @@ import {
   request,
   formatDKK,
   RENTAL_TIERS,
+  buyOnly,
+  cardPhoto,
   getRentalWindow,
 } from './data/catalog';
 import HouseDialog from './components/HouseDialog';
@@ -984,7 +986,12 @@ export default function Admin() {
                         setStatus('');
                       }}
                     >
-                      <img src={p.image} alt="" />
+                      <img
+                        src={cardPhoto(p.image)}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
                       <span className="adm-prod-main">
                         <span className="adm-prod-name">
                           {p.name} {!p.active && ' · Hidden'}
@@ -1017,9 +1024,13 @@ export default function Admin() {
                         )}
                       </span>
                       <span className="adm-prod-price">
-                        <span>
-                          Day <strong>{formatDKK(p.rates[1])}</strong>
-                        </span>
+                        {buyOnly(p) ? (
+                          <span>Purchase only</span>
+                        ) : (
+                          <span>
+                            Day <strong>{formatDKK(p.rates[1])}</strong>
+                          </span>
+                        )}
                         <span>
                           Buy <strong>{formatDKK(p.sale)}</strong>
                         </span>
@@ -1332,7 +1343,13 @@ export default function Admin() {
                       <select
                         value={draft.category}
                         onChange={(e) =>
-                          edit({ ...draft, category: e.target.value })
+                          edit({
+                            ...draft,
+                            category: e.target.value,
+                            members: buyOnly({ category: e.target.value })
+                              ? []
+                              : draft.members,
+                          })
                         }
                       >
                         {categories.slice(1).map((c) => (
@@ -1388,7 +1405,7 @@ export default function Admin() {
                   <div className="photo-list">
                     {draft.photos.map((src, i) => (
                       <div key={src}>
-                        <img src={src} alt={'Photo ' + (i + 1)} />
+                        <img src={cardPhoto(src)} alt={'Photo ' + (i + 1)} />
                         {i === 0 ? (
                           <strong>Cover</strong>
                         ) : (
@@ -1429,63 +1446,73 @@ export default function Admin() {
                 <div className="adm-form-section">
                   <h3>Pricing in DKK</h3>
                   <div className="adm-form-grid">
-                    {RENTAL_TIERS.map((t) => (
-                      <label key={t.id}>
-                        {t.label}
-                        <input
-                          type="number"
-                          min=".01"
-                          step=".01"
-                          required
-                          value={draft.rates[t.id] ?? ''}
-                          onChange={(e) =>
-                            edit({
-                              ...draft,
-                              rates: {
-                                ...draft.rates,
-                                [t.id]: +e.target.value,
-                              },
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                    {field('sale', 'Selling price', 'number')}
-                    {field('deposit', 'Refundable deposit', 'number')}
-                  </div>
-                </div>
-
-                <div className="adm-form-section">
-                  <h3>Complete set</h3>
-                  <p style={{ fontSize: 12.5, color: '#756861' }}>
-                    Select additional pieces. Prices and deposits add together.
-                    Each piece shares its availability with the set.
-                  </p>
-                  <div className="adm-member-grid">
-                    {store.products
-                      .filter((p) => p.id !== draft.id)
-                      .map((p) => (
-                        <label key={p.id} className="adm-check-label">
+                    {buyOnly(draft) ? (
+                      <p>
+                        Black Beads are sold individually. Only the selling
+                        price is needed.
+                      </p>
+                    ) : (
+                      RENTAL_TIERS.map((t) => (
+                        <label key={t.id}>
+                          {t.label}
                           <input
-                            type="checkbox"
-                            checked={draft.members.includes(p.id)}
+                            type="number"
+                            min=".01"
+                            step=".01"
+                            required
+                            value={draft.rates[t.id] ?? ''}
                             onChange={(e) =>
                               edit({
                                 ...draft,
-                                members: e.target.checked
-                                  ? [...draft.members, p.id]
-                                  : draft.members.filter((id) => id !== p.id),
+                                rates: {
+                                  ...draft.rates,
+                                  [t.id]: +e.target.value,
+                                },
                               })
                             }
                           />
-                          <span>
-                            {p.name}
-                            {!p.active && ' (hidden)'}
-                          </span>
                         </label>
-                      ))}
+                      ))
+                    )}
+                    {field('sale', 'Selling price', 'number')}
+                    {!buyOnly(draft) &&
+                      field('deposit', 'Refundable deposit', 'number')}
                   </div>
                 </div>
+
+                {!buyOnly(draft) && (
+                  <div className="adm-form-section">
+                    <h3>Complete set</h3>
+                    <p style={{ fontSize: 12.5, color: '#756861' }}>
+                      Select additional pieces. Prices and deposits add
+                      together. Each piece shares its availability with the set.
+                    </p>
+                    <div className="adm-member-grid">
+                      {store.products
+                        .filter((p) => p.id !== draft.id && !buyOnly(p))
+                        .map((p) => (
+                          <label key={p.id} className="adm-check-label">
+                            <input
+                              type="checkbox"
+                              checked={draft.members.includes(p.id)}
+                              onChange={(e) =>
+                                edit({
+                                  ...draft,
+                                  members: e.target.checked
+                                    ? [...draft.members, p.id]
+                                    : draft.members.filter((id) => id !== p.id),
+                                })
+                              }
+                            />
+                            <span>
+                              {p.name}
+                              {!p.active && ' (hidden)'}
+                            </span>
+                          </label>
+                        ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="adm-form-section">
                   <h3>Visibility</h3>

@@ -14,7 +14,20 @@ export function Highlights({ featured }) {
   const [position, setPosition] = useState(0);
   const index = featured.length ? position % featured.length : 0;
   const piece = featured[index];
-  const arrivals = products.slice(-3).reverse();
+  // Show the latest piece from three different collections when possible.
+  const recent = products.slice().reverse();
+  const arrivals = [];
+  for (const piece of recent) {
+    if (!arrivals.some((p) => p.category === piece.category))
+      arrivals.push(piece);
+    if (arrivals.length === 3) break;
+  }
+  if (arrivals.length < 3)
+    arrivals.push(
+      ...recent
+        .filter((p) => !arrivals.includes(p))
+        .slice(0, 3 - arrivals.length),
+    );
   const rail = useRef(null);
   function moveArrival(delta) {
     const row = rail.current;

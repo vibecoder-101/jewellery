@@ -58,7 +58,8 @@ svg.lucide {
   z-index: 40;
   padding: 0 4.2vw;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: clamp(24px, 3.4vw, 66px);
   align-items: center;
   height: var(--head);
   border-bottom: 1px solid #552f231a;
@@ -115,19 +116,88 @@ svg.lucide {
 .house-menu {
   position: absolute;
   top: 100%;
-  left: 4vw;
+  right: 4.2vw;
   background: var(--paper);
   padding: 26px 34px;
   display: grid;
   gap: 16px;
   font-size: 15px;
-  width: 280px;
-  max-height: calc(100dvh - 80px);
+  width: min(91.6vw, 610px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: calc(100dvh - var(--head) - 8px);
   overflow: auto;
   border: 1px solid var(--line);
 }
-.house-menu hr {
-  border-color: var(--line);
+.house-menu > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.house-menu > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: clamp(14px, 2vw, 30px);
+}
+.house-menu button {
+  text-align: left;
+}
+.house-menu .label {
+  margin: 6px 0 9px;
+}
+@media (max-width: 1020px) {
+  .mast {
+    column-gap: 16px;
+  }
+  .mast nav:first-of-type .compact[aria-label='Search'] {
+    order: 1;
+  }
+  .mast nav:first-of-type button[aria-label='Jewellery menu'] {
+    order: 2;
+  }
+}
+@media (max-width: 760px) {
+  .mast {
+    padding-inline: 3.8vw;
+    column-gap: clamp(8px, 2vw, 13px);
+  }
+  .mast nav:first-of-type,
+  .mast nav:last-of-type {
+    gap: clamp(6px, 2vw, 12px);
+  }
+  .mast nav :is(button:not(.wide), a) {
+    min-width: 30px;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mast nav a.wide {
+    display: none;
+  }
+  .mast nav i {
+    top: 8px;
+    right: 1px;
+  }
+  .mast .mast-home {
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+  .house-menu {
+    padding: 20px 14px;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .house-menu .label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  .house-menu > div {
+    gap: 8px;
+  }
+  .house-menu :is(a, button) {
+    min-height: 32px;
+    align-content: center;
+  }
 }
 .campaign {
   isolation: isolate;
@@ -450,6 +520,14 @@ svg.lucide {
   width: 92%;
   height: 92%;
   object-fit: contain;
+}
+.editorial-photo[data-client] {
+  background: #eee5da;
+}
+.editorial-photo[data-studio] img,
+.editorial-photo[data-client] img {
+  height: 100%;
+  width: 100%;
 }
 .editorial-photo .velvet-photo {
   mask-image:
@@ -1212,5 +1290,60 @@ footer a:hover {
       black 93%,
       transparent 98%
     );
+  }
+}
+
+.collection-index {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 3vw;
+  margin-top: 32px;
+}
+.collection-index button {
+  display: grid;
+  align-items: center;
+  gap: 18px;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  text-align: left;
+  min-height: 106px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  padding-block: 12px;
+}
+.collection-index .collection-name {
+  font: 400 clamp(20px, 1.7vw, 30px)/1.2 var(--font-serif);
+  letter-spacing: -0.03em;
+}
+.collection-index small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.collection-index button:hover {
+  color: var(--wine);
+}
+.collection-index svg {
+  transition: transform 0.25s ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .collection-index button:hover svg {
+    transform: translate(2px, -2px);
+  }
+}
+@media (max-width: 1050px) {
+  .collection-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .collection-index button {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 12px;
+    min-height: 80px;
+  }
+}
+@media (max-width: 600px) {
+  .collection-index {
+    grid-template-columns: 1fr;
   }
 }

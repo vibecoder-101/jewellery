@@ -1,6 +1,6 @@
 # Aabharana Closet catalogue
 
-The [catalogue](http://localhost:5180/catalogue) contains 15 listings. The [combo view](http://localhost:5180/catalogue?collection=combos) shows six choices. Pearl Nakshi, Jadavu Kempu and Peacock Replica each have two individual lengths that can also be booked together. A complete set reserves both stock IDs. The three interchangeable Kemp styles are one product.
+The [catalogue](http://localhost:5180/catalogue) contains 50 sample listings, including 13 purchase-only [Black Beads designs](http://localhost:5180/catalogue?collection=black-beads). The [combo view](http://localhost:5180/catalogue?collection=combos) shows eleven choices. Pearl Nakshi, Jadavu Kempu and Peacock Replica each have two individual lengths that can also be booked together. A complete set reserves every included stock ID. The three interchangeable Kemp styles are one product.
 
 ## Client review before launch
 
@@ -101,7 +101,7 @@ Create a wide, sumptuous luxury Indian jewellery editorial campaign still life i
 
 ## Model photography and 3D
 
-Five editorial portraits were made with the built-in image generation tool from the matching studio views. These are AI styling visualisations. Use the original photos for construction, size and fit decisions. The galleries include full size `public/images/worn-N.webp` portraits. The homepage uses `public/images/look-N.webp` previews for New Arrivals. Spotlight pairs the model portrait with a separate still. Saving an edited gallery in admin retains the selected photos.
+The first five editorial portraits were made with the built-in image generation tool from the matching studio views. These are AI styling visualisations. Use the original photos for construction, size and fit decisions. The galleries include full size `public/images/worn-N.webp` portraits. The homepage uses `public/images/look-N.webp` previews for New Arrivals. Spotlight pairs the model portrait with a separate still. Saving an edited gallery in admin retains the selected photos.
 
 The three 3D looks are Green Drop Nakshi, Antique Matt Temple Combo and Matt Gold Temple Necklace. Their curved gold surfaces are reconstructed using the matching catalogue images. The rear surfaces, depth, earrings and suspended beads are illustrative. Product pages use photographs only.
 
@@ -116,3 +116,51 @@ Use the image as precise jewellery reference for a high jewellery fashion photog
 - [Portrait 30](public/images/worn-30.webp) - A model turned gently to her left, a serene smile, muted rose pink silk sari against a warm earthy dark-red background. One long haram with green and pink peacock pendant and cream pearl fringe. Frame to waist.
 - [Portrait 35](public/images/worn-35.webp) - A model with a sculptural face, warm brown skin, elegant long neck and a few jasmine buds in her bun. Turn head slightly to the left gazing off to the side with a soft smile. Warm ivory Kasavu sari with a narrow antique gold woven border. Rich dark olive-green background dappled with soft light. One broad short temple collar with seated Lakshmi relief, flanking birds and a fringe of pale sage and white pearls. The matching earrings have the small red upper stone.
 - [Portrait 36](public/images/worn-36.webp) - A confident graceful model with deep warm brown skin and expressive almond eyes looking into the lens, subtle head tilt, emerald-green Kanjivaram silk with thin gold border, muted warm ochre plaster background with a play of light. Keep the two joined rows and the large ornate seated Lakshmi pendant with its seven deep GREEN bead drops and green-fringed gold bell jhumkas.
+
+## December 29 additions
+
+The v4 migration adds model views to v3 studio galleries and both velvet covers and model views to older v2 galleries. It updates an existing listing only when the SKU, cover and full ordered gallery still match the import. It preserves pricing, stock visibility and admin changes. Before publishing, compare the generated covers with the actual pieces, especially bead counts, clasps and stone settings.
+
+All 35 additions have a model view in the second gallery position. The full Emerald Fan set uses a different portrait from the individual choker. These are AI styling illustrations with approximate fit. Source photos provide relative proportions but no physical measurements. The shorter matching Chandra Haram piece is styled as a bracelet. Confirm its intended use and verify lengths, pendant widths and fit with the owner before publishing. The gallery uses worn-ID.webp for the full view and look-ID.webp for previews.
+
+The new batch contains 74 photographs. The repeated 235951719 file is included once. Video clips remain in the private source folder. Gallery numbers below identify the time portion of each PXL filename. The first photo ID identifies the source for each of the 35 AI studio covers. The Emerald Fan complete bridal set has a separate cover from photo 231650310. Each has a gallery file (studio-ID.webp) and a smaller card file (card-ID.webp). All 73 distinct original views remain available in the galleries. All prices are sample DKK values. Confirm pricing and physical stock before launch.
+
+| Piece | Group | Gallery |
+| --- | --- | --- |
+| Two-Layer Floral Haram | Long haram | 223731584 |
+| Ashta Lakshmi Kasu Duo | Combo set | 000825434, 000819684 |
+| Chandra Haram Combo | Combo set | 235449516 |
+| Green Drop Ear Chains | Champa Swaralu | 004027697, 004025853 |
+| Pearl Drape Ear Chains | Champa Swaralu | 004140043, 004141294 |
+| Floral Champa Swaralu | Champa Swaralu | 004230647, 004224613 |
+| Lakshmi Pearl Hair Ornament | Hair jewellery | 003929216, 003918368 |
+| Scalloped CZ Choker | Choker | 232812961 |
+| Emerald Fan Choker | Choker | 232235182, 232151297, 231650310, 231538992, 231514157, 231702260 |
+| Emerald Fringe Long Haram | Long haram | 231956586 |
+| Emerald Lattice Hip Belt | Hip belt | 230249527, 230226111, 230258690 |
+| Nakshi Temple Hip Belt | Hip belt | 225629021, 225514818 |
+| Pear Drop Necklace | Necklace set | 235138986 |
+| Green Floral Haram Duo | Combo set | 000003382, 235951719, 235731387, 235723762 |
+| Kasu Temple Combo | Combo set | 000340161 |
+| Sunburst Gold Replica Set | Necklace set | 001507272 |
+| Emerald Leaf Necklace | Necklace set | 001221698, 001204203, 001157501 |
+| White Bead Kempu Necklace | Necklace set | 233128477 |
+| Fine Band Kante | Kante | 233808568 |
+| Ruby Sun Kante | Kante | 001817643, 001839593 |
+| Lotus Kante | Kante | 234341328 |
+| Peacock Medallion Set | Necklace set | 234828757, 234823625 |
+| Floral Halo Black Beads | Single chain | 002102260, 002209376, 002132193, 002309705, 003223048, 003224876 |
+| Six-Sided Bloom Black Beads | Single chain | 002653244, 002650735 |
+| Dew Flower Black Beads | Single chain | 002458743, 002512352 |
+| Petal Drop Black Beads | Single chain | 002729131, 002731873 |
+| Crescent Drop Black Beads | Single chain | 002813667, 002817807 |
+| Three Leaves Black Beads | Single chain | 003007477, 003003428 |
+| Bloom & Bow Black Beads | Single chain | 002911709, 002909654 |
+| Infinity Vine Black Beads | Single chain | 003049432, 003046446 |
+| Crystal Cascade Black Beads | Single chain | 003205158, 003202434 |
+| Green & Pearl Fringe Black Beads | Single chain | 003358821, 003335695 |
+| Golden Orb Black Beads | Single chain | 003459991, 003503251 |
+| Midnight Bell Black Beads | Single chain | 003607334, 003612973, 003604373 |
+| Little Square Black Beads | Single chain | 003645966, 003643080 |
+
+The Emerald Fan Choker has a complete bridal option. The long haram and hip belt use their own stock IDs. The Green Floral Haram Duo includes the close-ups in doubt_for_me. The Lakshmi pearl ornament is listed under Hair jewellery. The round floral pendant on the black bust and blush fabric is treated as one Black Beads design. Confirm these groupings with the owner.

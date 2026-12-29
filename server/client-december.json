@@ -1,0 +1,367 @@
+[
+  {
+    "key": "two-layer",
+    "name": "Two-Layer Floral Haram",
+    "category": "necklaces",
+    "subcategory": "Long haram",
+    "craft": "Double strand",
+    "shots": ["223731584"],
+    "story": "Two fine rows of round settings meet at a flower with a deep green centre and a fringe of pearl-like drops.",
+    "rate": 295
+  },
+  {
+    "key": "ashta-kasu",
+    "name": "Ashta Lakshmi Kasu Duo",
+    "category": "bridal",
+    "subcategory": "Combo set",
+    "craft": "Ashta Lakshmi",
+    "shots": ["000825434", "000819684"],
+    "story": "Two lengths of close-set gold-tone discs frame matching temple pendants. Small red accents and pearl-like drops echo the earrings.",
+    "rate": 485
+  },
+  {
+    "key": "chandra",
+    "name": "Chandra Haram Combo",
+    "category": "bridal",
+    "subcategory": "Combo set",
+    "craft": "Chandra haram",
+    "shots": ["235449516"],
+    "story": "Fine strands sweep into a long loop. Square green stations with bright floral borders repeat on the matching piece.",
+    "rate": 365
+  },
+  {
+    "key": "green-tassel",
+    "name": "Green Drop Ear Chains",
+    "category": "champa",
+    "subcategory": "Champa Swaralu",
+    "craft": "Ear chains",
+    "shots": ["004027697", "004025853"],
+    "story": "Three curved strands on each side, finished with deep green teardrops below the lowest strand.",
+    "rate": 95
+  },
+  {
+    "key": "pearl-drape",
+    "name": "Pearl Drape Ear Chains",
+    "category": "champa",
+    "subcategory": "Champa Swaralu",
+    "craft": "Ear chains",
+    "shots": ["004140043", "004141294"],
+    "story": "A delicate upper line and a fuller lower drape of pale beads frame each ear.",
+    "rate": 95
+  },
+  {
+    "key": "champa-flower",
+    "name": "Floral Champa Swaralu",
+    "category": "champa",
+    "subcategory": "Champa Swaralu",
+    "craft": "Ear chains",
+    "shots": ["004230647", "004224613"],
+    "story": "Alternating pink and green motifs are edged in clusters of small pearl-like beads. Each chain has a hook and a looped end.",
+    "rate": 105
+  },
+  {
+    "key": "hair-lakshmi",
+    "name": "Lakshmi Pearl Hair Ornament",
+    "category": "hair",
+    "subcategory": "Hair jewellery",
+    "craft": "Hair ornament",
+    "shots": ["003929216", "003918368"],
+    "story": "Four rows of pearl-like beads lead into a sculpted temple centre and a graduated trail of gold-tone motifs.",
+    "rate": 155
+  },
+  {
+    "key": "cz-scallop",
+    "name": "Scalloped CZ Choker",
+    "category": "chokers",
+    "subcategory": "Choker",
+    "craft": "CZ stone",
+    "shots": ["232812961"],
+    "story": "Scalloped openwork curves around the neck, paired with drop earrings and a coordinating forehead ornament.",
+    "rate": 225
+  },
+  {
+    "key": "replica-choker",
+    "name": "Emerald Fan Choker",
+    "category": "chokers",
+    "subcategory": "Choker",
+    "craft": "Diamond replica",
+    "shots": [
+      "232235182",
+      "232151297",
+      "231650310",
+      "231538992",
+      "231514157",
+      "231702260"
+    ],
+    "story": "A fan of clear settings opens below a square green centre. Choose the complete bridal set to add the matching long haram and hip belt.",
+    "rate": 255,
+    "members": ["replica-long", "cz-belt"]
+  },
+  {
+    "key": "replica-long",
+    "name": "Emerald Fringe Long Haram",
+    "category": "necklaces",
+    "subcategory": "Long haram",
+    "craft": "Diamond replica",
+    "shots": ["231956586"],
+    "story": "Graduated openwork tiers carry a fringe of green teardrops. A square green setting anchors the centre.",
+    "rate": 345
+  },
+  {
+    "key": "cz-belt",
+    "name": "Emerald Lattice Hip Belt",
+    "category": "belts",
+    "subcategory": "Hip belt",
+    "craft": "CZ stone",
+    "shots": ["230249527", "230226111", "230258690"],
+    "story": "Clear latticework surrounds three green accents, with small drops following the lower edge.",
+    "rate": 215
+  },
+  {
+    "key": "nakshi-belt",
+    "name": "Nakshi Temple Hip Belt",
+    "category": "belts",
+    "subcategory": "Hip belt",
+    "craft": "Gold Nakshi",
+    "shots": ["225629021", "225514818"],
+    "story": "Sculpted temple panels flank a raised central motif. A line of deep green beads falls below the gold-tone band.",
+    "rate": 245
+  },
+  {
+    "key": "pear-drop",
+    "name": "Pear Drop Necklace",
+    "category": "necklaces",
+    "subcategory": "Necklace set",
+    "craft": "Diamond replica",
+    "shots": ["235138986"],
+    "story": "A slender double line of clear stones holds one pale green pear-shaped drop. The earrings repeat the same shape.",
+    "rate": 185
+  },
+  {
+    "key": "floral-duo",
+    "name": "Green Floral Haram Duo",
+    "category": "bridal",
+    "subcategory": "Combo set",
+    "craft": "Floral replica",
+    "shots": ["000003382", "235951719", "235731387", "235723762"],
+    "story": "Flower-shaped drops and pearl-like clusters repeat along the short and long lengths. The gallery also shows the shorter necklace on its own.",
+    "rate": 435
+  },
+  {
+    "key": "kasu-duo",
+    "name": "Kasu Temple Combo",
+    "category": "bridal",
+    "subcategory": "Combo set",
+    "craft": "Gold replica",
+    "shots": ["000340161"],
+    "story": "Two rows of gold-tone coin motifs lead to sculpted pendants with small green drops. The short and long lengths are shown together.",
+    "rate": 465
+  },
+  {
+    "key": "sunburst",
+    "name": "Sunburst Gold Replica Set",
+    "category": "necklaces",
+    "subcategory": "Necklace set",
+    "craft": "Gold replica",
+    "shots": ["001507272"],
+    "story": "A broad fan of textured petals spreads around a red and green centre. Fine chain tassels fall from the base.",
+    "rate": 295
+  },
+  {
+    "key": "emerald",
+    "name": "Emerald Leaf Necklace",
+    "category": "necklaces",
+    "subcategory": "Necklace set",
+    "craft": "Green emerald style",
+    "shots": ["001221698", "001204203", "001157501"],
+    "story": "Leaf-shaped green settings are linked in gold-tone frames. A square centre supports a single rounded pendant.",
+    "rate": 255
+  },
+  {
+    "key": "kempu-pearl",
+    "name": "White Bead Kempu Necklace",
+    "category": "jadavu",
+    "subcategory": "Necklace set",
+    "craft": "Jadavu Kempu",
+    "shots": ["233128477"],
+    "story": "Pink floral settings are clustered along a band of small white beads, with matching flower earrings.",
+    "rate": 235
+  },
+  {
+    "key": "kante-slim",
+    "name": "Fine Band Kante",
+    "category": "kante",
+    "subcategory": "Kante",
+    "craft": "Kante",
+    "shots": ["233808568"],
+    "story": "A polished, close-fitting gold-tone band with fine details at the centre and matching narrow earrings.",
+    "rate": 165
+  },
+  {
+    "key": "kante-ray",
+    "name": "Ruby Sun Kante",
+    "category": "kante",
+    "subcategory": "Kante",
+    "craft": "Kante",
+    "shots": ["001817643", "001839593"],
+    "story": "A fine collar holds a round pink medallion framed by radiating settings and small pearl-like drops.",
+    "rate": 245
+  },
+  {
+    "key": "kante-lotus",
+    "name": "Lotus Kante",
+    "category": "kante",
+    "subcategory": "Kante",
+    "craft": "Kante",
+    "shots": ["234341328"],
+    "story": "Pink lotus petals and green leaves form a delicate row across a curved gold-tone collar.",
+    "rate": 225
+  },
+  {
+    "key": "peacock",
+    "name": "Peacock Medallion Set",
+    "category": "necklaces",
+    "subcategory": "Necklace set",
+    "craft": "Peacock design",
+    "shots": ["234828757", "234823625"],
+    "story": "A row of sculpted motifs leads to a circular peacock medallion with red accents and a pale bead fringe.",
+    "rate": 285
+  },
+  {
+    "key": "beads-halo",
+    "name": "Floral Halo Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": [
+      "002102260",
+      "002209376",
+      "002132193",
+      "002309705",
+      "003223048",
+      "003224876"
+    ],
+    "story": "Fine black and gold-tone sections lead to a round openwork pendant with a flower of clear stones.",
+    "sale": 395
+  },
+  {
+    "key": "beads-hex",
+    "name": "Six-Sided Bloom Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["002653244", "002650735"],
+    "story": "Short sections of black beads frame a tiny hexagonal flower on an airy gold-tone chain.",
+    "sale": 345
+  },
+  {
+    "key": "beads-flower",
+    "name": "Dew Flower Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["002458743", "002512352"],
+    "story": "A small flower with a dark centre sits below three pale accents on a fine line of black beads.",
+    "sale": 325
+  },
+  {
+    "key": "beads-petal",
+    "name": "Petal Drop Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["002729131", "002731873"],
+    "story": "Two curved branches meet at a little flower above a single pear-shaped drop.",
+    "sale": 375
+  },
+  {
+    "key": "beads-crescent",
+    "name": "Crescent Drop Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["002813667", "002817807"],
+    "story": "A shallow crescent of clear settings meets a tiny gold-tone drop between two lengths of black beads.",
+    "sale": 365
+  },
+  {
+    "key": "beads-trio",
+    "name": "Three Leaves Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["003007477", "003003428"],
+    "story": "Three spaced leaf charms hang from a slender chain punctuated by groups of black beads.",
+    "sale": 395
+  },
+  {
+    "key": "beads-bow",
+    "name": "Bloom & Bow Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["002911709", "002909654"],
+    "story": "A clear-stone loop folds into a small flower on one side, with a single drop below the knot.",
+    "sale": 365
+  },
+  {
+    "key": "beads-infinity",
+    "name": "Infinity Vine Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["003049432", "003046446"],
+    "story": "A fine twist of gold-tone metal and clear stones connects two small floral details.",
+    "sale": 365
+  },
+  {
+    "key": "beads-cascade",
+    "name": "Crystal Cascade Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["003205158", "003202434"],
+    "story": "A short horizontal bar supports a cascade of pear-shaped stones on a fine, spaced black-bead chain.",
+    "sale": 395
+  },
+  {
+    "key": "beads-green",
+    "name": "Green & Pearl Fringe Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["003358821", "003335695"],
+    "story": "Green drops tipped with pearl-like beads sit along a fine fringe of gold-tone links.",
+    "sale": 495
+  },
+  {
+    "key": "beads-orb",
+    "name": "Golden Orb Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["003459991", "003503251"],
+    "story": "One textured, round gold-tone bead sits at the centre of a continuous line of tiny black beads.",
+    "sale": 325
+  },
+  {
+    "key": "beads-bell",
+    "name": "Midnight Bell Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["003607334", "003612973", "003604373"],
+    "story": "A small bell-shaped pendant ends in a cluster of black drops. Short gold-tone sections break up the chain.",
+    "sale": 415
+  },
+  {
+    "key": "beads-square",
+    "name": "Little Square Black Beads",
+    "category": "black-beads",
+    "subcategory": "Single chain",
+    "craft": "Modern Black Beads",
+    "shots": ["003645966", "003643080"],
+    "story": "A petite square of clear settings with tiny gold-tone drops hangs from a fine chain with black accents.",
+    "sale": 345
+  }
+]

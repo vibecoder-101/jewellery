@@ -14,7 +14,7 @@ export default function CategoryStripAndEdits({ groups, onApplyEditFilter }) {
         </a>
       </div>
       <div className="edit-rail">
-        {groups.map(({ id, label, items }) => (
+        {groups.slice(0, 4).map(({ id, label, items }) => (
           <button key={id} onClick={() => onApplyEditFilter(id)}>
             <PiecePhoto
               src={(items.find((p) => !p.completeSet) ?? items[0]).image}
@@ -27,6 +27,23 @@ export default function CategoryStripAndEdits({ groups, onApplyEditFilter }) {
           </button>
         ))}
       </div>
+      {groups.length > 4 && (
+        <div className="collection-index">
+          {groups.slice(4).map(({ id, label, items }) => (
+            <button key={id} onClick={() => onApplyEditFilter(id)}>
+              <PiecePhoto src={items[0].image} sizes="72px" />
+              <span>
+                <span className="collection-name">{label}</span>
+                <small>
+                  {items.length} {items.length === 1 ? 'piece' : 'pieces'}
+                  {id === 'black-beads' && ' / Buy only'}
+                </small>
+              </span>
+              <ArrowUpRight size={17} />
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

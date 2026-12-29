@@ -12,6 +12,15 @@ export const COLLECTIONS = [
   { id: 'kasu', label: 'Kasu & replicas' },
   { id: 'diamond', label: 'Diamond replica' },
 ];
+export const additionalCategories = [
+  { id: 'kante', label: 'Kante jewellery' },
+  { id: 'belts', label: 'Hip belts' },
+  { id: 'champa', label: 'Champa Swaralu' },
+  { id: 'hair', label: 'Hair jewellery' },
+  { id: 'black-beads', label: 'Black Beads' },
+];
+export const buyOnly = (piece) => piece?.category === 'black-beads';
+
 export const CATEGORIES = [
   { id: 'all', label: 'View all' },
   ...COLLECTIONS,
@@ -22,6 +31,7 @@ export const CATEGORIES = [
   { id: 'bangles', label: 'Bangles' },
   { id: 'rings', label: 'Rings' },
   { id: 'bridal', label: 'Celebrations' },
+  ...additionalCategories,
 ];
 const types = [
   { id: 'short', label: 'Short harams', type: 'Short haram' },
@@ -41,8 +51,9 @@ export function shoppingGroups(
       label,
       items: products.filter(
         (p) =>
+          !buyOnly(p) &&
           p.subcategory.trim().toLowerCase().replace(/s$/, '') ===
-          type.toLowerCase(),
+            type.toLowerCase(),
       ),
     })),
     {
@@ -107,6 +118,7 @@ export function available(p, mode, date, days) {
   const win = getRentalWindow(date, days);
   return (
     p.active &&
+    !(mode === 'rent' && buyOnly(p)) &&
     !p.bookedRanges.some(
       (r) =>
         r.sale ||
@@ -131,7 +143,8 @@ export function quote(products, id, set, mode, date, days) {
       ? product.members.map((key) => products.find((p) => p.id === key))
       : []),
   ];
-  if (pieces.some((p) => !p?.active)) return null;
+  if (pieces.some((p) => !p?.active || (mode === 'rent' && buyOnly(p))))
+    return null;
   const sum = (fn) =>
     Math.round(pieces.reduce((total, p) => total + fn(p), 0) * 100) / 100;
   const fee = sum((p) => (mode === 'buy' ? p.sale : p.rates[days]));
@@ -154,19 +167,45 @@ export const productPath = (p) =>
   '/product/' + p.id + (p.completeSet ? '?set=1' : '');
 export const cardPhoto = (url) =>
   url
+    .replace('/images/closet-', '/images/preview-')
     .replace('/images/worn-', '/images/look-')
     .replace(/^\/images\/studio-(\d+)\.webp$/, '/images/card-$1.webp');
 export function setPhoto(piece) {
   return (
+    piece.photos.find((url) => url === '/images/studio-231650310.webp') ||
+    piece.photos.find((url) => url === '/images/closet-231650310.webp') ||
     piece.photos.find((url) =>
       /^\/images\/studio-(14|24|28)\.webp$/.test(url),
-    ) || piece.image
+    ) ||
+    piece.image
   );
+}
+// For a set, keep its matching portrait beside its cover and avoid showing
+// the individual styling shot as the full set (and vice versa).
+export function galleryPhotos(piece, set) {
+  const cover = set ? setPhoto(piece) : piece.image;
+  const photos = piece.photos;
+  const setPortrait = '/images/worn-231650310.webp';
+  if (piece.id !== 'ac-replica-choker')
+    return [cover, ...photos.filter((url) => url !== cover)];
+  const other = set ? '/images/worn-232235182.webp' : setPortrait;
+  const ordered =
+    set && photos.includes(setPortrait) ? [cover, setPortrait] : [cover];
+  return [...new Set([...ordered, ...photos.filter((url) => url !== other)])];
+}
+
+export function setName(piece) {
+  if (piece.name.endsWith(' Choker') && piece.members.length >= 2)
+    return piece.name.replace(/ Choker$/, ' Bridal Set');
+  if (/ (Short|Long) Haram$/.test(piece.name))
+    return piece.name.replace(/ (Short|Long) Haram$/, ' Combo');
+  return piece.name.endsWith(' Set') ? piece.name : piece.name + ' Set';
 }
 // Group reciprocal short/long listings by the stock IDs used at checkout.
 export function comboListings(products, date, days) {
   const seen = new Set();
   return products.flatMap((p) => {
+    if (buyOnly(p)) return [];
     if (!p.members.length) return /combo/i.test(p.subcategory) ? [p] : [];
     const rent = quote(products, p.id, true, 'rent', date, days);
     if (!rent) return [];
@@ -174,9 +213,7 @@ export function comboListings(products, date, days) {
     if (seen.has(key)) return [];
     seen.add(key);
     const buy = quote(products, p.id, true, 'buy', date, days);
-    const name = / (Short|Long) Haram$/.test(p.name)
-      ? p.name.replace(/ (Short|Long) Haram$/, ' Combo')
-      : p.name + ' Set';
+    const name = setName(p);
     return [
       {
         ...p,

@@ -18,6 +18,8 @@ import {
 } from './components/UtilityModals';
 import {
   shoppingGroups,
+  buyOnly,
+  available,
   checkPieceAvailability,
   addDays,
   today,
@@ -95,7 +97,9 @@ export default function App() {
       if (onlyAvailable && eventDate) {
         if (!(
           item.setOpen ??
-          checkPieceAvailability(item, eventDate, rentalTier).available
+          (buyOnly(item)
+            ? available(item, 'buy', '', 1)
+            : checkPieceAvailability(item, eventDate, rentalTier).available)
         ))
           return false;
       }
@@ -125,6 +129,7 @@ export default function App() {
     >
       <Navbar
         groups={groups}
+        hideDate={buyOnly(piece) || selectedCategory === 'black-beads'}
         showSpotlight={featured.length > 0}
         eventDate={eventDate}
         onOpenDateModal={() => setDateModalOpen(true)}

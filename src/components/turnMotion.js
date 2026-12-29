@@ -2,7 +2,7 @@ const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
 const follow = (dt, response) => 1 - Math.exp(-dt / response);
 
 // Angles are in radians, velocity in radians per second.
-export function turnMotion(surface, gallery) {
+export function turnMotion(surface, gallery, wake) {
   let drag;
   let earrings = false;
   let yaw = 0,
@@ -20,7 +20,13 @@ export function turnMotion(surface, gallery) {
     if (drag || !e.isPrimary || e.button !== 0) return;
     surface.setPointerCapture(e.pointerId);
     earrings = gallery?.isEar(e.offsetX, e.offsetY);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp };
+    drag = {
+      pending: e.pointerType === 'touch',
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      time: e.timeStamp,
+    };
     speed = 0;
   }
 
@@ -28,6 +34,17 @@ export function turnMotion(surface, gallery) {
     if (drag?.id !== e.pointerId) return;
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
+    if (drag.pending) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+      // A vertical gesture belongs to the page. Keep the jewellery facing forward.
+      if (Math.abs(dy) > Math.abs(dx)) {
+        surface.releasePointerCapture(drag.id);
+        drag = null;
+        return;
+      }
+      drag.pending = false;
+    }
+    wake();
     const dt = Math.max(0.004, (e.timeStamp - drag.time) / 1000);
     const angle = (dx * Math.PI) / Math.max(200, surface.clientWidth * 0.56);
     if (earrings) earYaw += angle;
@@ -51,6 +68,7 @@ export function turnMotion(surface, gallery) {
   function keydown(e) {
     if (!['ArrowRight', 'ArrowLeft', 'Home'].includes(e.key)) return;
     e.preventDefault();
+    wake();
     speed = 0;
     inspected = true;
     if (e.key === 'Home') {

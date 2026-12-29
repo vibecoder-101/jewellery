@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import HouseDialog from './HouseDialog';
+import { cardPhoto } from '../data/catalog';
 import PhotoSwap from './PhotoSwap';
 import './gallery.css';
 
@@ -13,11 +14,12 @@ export default function ProductGallery({ piece }) {
   const { photos, name } = piece;
   const count = photos.length;
   const index = selected < count ? selected : 0;
-  const source = photos[index].startsWith('/images/worn-')
-    ? 'On model \u00b7 AI visualisation'
+  const onModel = photos[index].startsWith('/images/worn-');
+  const source = onModel
+    ? 'AI model \u00b7 Approximate fit'
     : photos[index].startsWith('/images/studio-')
-      ? 'Studio visualisation'
-      : photos[index].startsWith('/images/detail-')
+      ? 'AI studio visualisation'
+      : /^\/images\/(detail|closet)-/.test(photos[index])
         ? 'Original product photograph'
         : null;
   function move(delta) {
@@ -74,7 +76,11 @@ export default function ProductGallery({ piece }) {
                   );
               }}
               src={photos[index]}
-              alt={name + ' — photo ' + (index + 1)}
+              alt={
+                onModel
+                  ? 'Model wearing ' + name
+                  : name + ' — photo ' + (index + 1)
+              }
             />
             {!full && (
               <span>
@@ -115,6 +121,9 @@ export default function ProductGallery({ piece }) {
               <button
                 key={url}
                 aria-label={'Show photo ' + (i + 1)}
+                title={
+                  url.startsWith('/images/worn-') ? 'View on model' : undefined
+                }
                 aria-pressed={i === index}
                 ref={(node) => {
                   if (node && i === index) {
@@ -126,7 +135,7 @@ export default function ProductGallery({ piece }) {
                 }}
                 onClick={() => select(i)}
               >
-                <img src={url} alt="" loading="lazy" />
+                <img src={cardPhoto(url)} alt="" loading="lazy" />
               </button>
             ))}
           </div>

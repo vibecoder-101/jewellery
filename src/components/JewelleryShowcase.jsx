@@ -24,11 +24,16 @@ function FrontView({ id, ear = false }) {
 
 export default function JewelleryShowcase({ featured, index, onSelect }) {
   const section = useRef(null);
-  const nearby = useInView(section, { margin: '240px 0px' });
+  const nearby = useInView(section, { amount: 0.08 });
   const [active, activate] = useState(false);
   const [painted, setPainted] = useState(false);
   useEffect(() => {
     if (!nearby || active) return;
+    const stage = section.current;
+    function engage(e) {
+      if (e.pointerType !== 'touch') activate(true);
+    }
+    stage.addEventListener('pointerdown', engage, { passive: true });
     // A passing scroll should never have to wait for WebGL setup.
     let timer;
     function afterScroll() {
@@ -40,6 +45,7 @@ export default function JewelleryShowcase({ featured, index, onSelect }) {
     return () => {
       clearTimeout(timer);
       window.removeEventListener('scroll', afterScroll);
+      stage.removeEventListener('pointerdown', engage);
     };
   }, [nearby, active]);
   const models = featured.filter(hasPairing);

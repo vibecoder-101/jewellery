@@ -48,8 +48,10 @@ function Stage({
   const snapshot = useRef(null);
   const studioRef = useRef(null);
   const controls = useRef({ zoom, turn });
+  const invalidate = useRef(null);
   useEffect(() => {
     controls.current = { zoom, turn };
+    invalidate.current?.();
   }, [zoom, turn]);
   useEffect(() => {
     const surface = canvas.current;
@@ -70,7 +72,7 @@ function Stage({
     const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 6000);
     camera.position.z = 3000;
     renderer.setPixelRatio(
-      Math.min(Math.max(window.devicePixelRatio, 1.2), 1.75),
+      Math.min(window.devicePixelRatio || 1, paired ? 1.5 : 1.75),
     );
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.78;
@@ -85,7 +87,7 @@ function Stage({
       scene.environment?.dispose();
       renderer.dispose();
     };
-  }, [onFail, turns]);
+  }, [onFail, turns, paired]);
   useEffect(() => {
     if (!studioRef.current) return;
     const { renderer, scene, camera, key } = studioRef.current;
@@ -94,12 +96,14 @@ function Stage({
     const gallery = paired ? pairingScene(scene, id, create) : null;
     const main = gallery ? null : create(id);
     if (main) scene.add(main.pivot);
-    let width, height, scale, staticFrame;
+    let width, height, scale;
     function resize() {
+      if (width === surface.clientWidth && height === surface.clientHeight)
+        return;
       width = surface.clientWidth;
       height = surface.clientHeight;
       if (!width || !height) return;
-      staticFrame = null;
+      invalidate.current?.();
       renderer.setSize(width, height, false);
       Object.assign(camera, {
         left: -width / 2,
@@ -119,7 +123,7 @@ function Stage({
     const observer = new ResizeObserver(resize);
     observer.observe(surface);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const motion = turnMotion(surface, gallery);
+    const motion = turnMotion(surface, gallery, wake);
     const outgoing = snapshot.current;
     const fail = () => onFail(true);
     surface.addEventListener('webglcontextlost', fail);
@@ -132,13 +136,34 @@ function Stage({
       mag = 1,
       disposed = false,
       visible = false;
-    function resume() {
-      last = null;
-      if (!disposed && visible) raf = requestAnimationFrame(draw);
+    // Draw on demand after the opening drift. A settled canvas costs no frames.
+    let remaining = paired ? 3.6 : Infinity;
+    function schedule() {
+      if (!disposed && visible && raf == null && !document.hidden)
+        raf = requestAnimationFrame(draw);
     }
+    function wake() {
+      remaining = paired ? Math.max(remaining, 1.65) : Infinity;
+      if (!resumeTimer) schedule();
+    }
+    invalidate.current = wake;
+    function resume() {
+      resumeTimer = null;
+      last = null;
+      if (remaining > 0 || start == null) schedule();
+    }
+    function visibilityChange() {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = null;
+      } else resume();
+    }
+    document.addEventListener('visibilitychange', visibilityChange);
+    reduced.addEventListener('change', wake);
     function pauseDuringScroll() {
-      if (!visible) return;
+      if (!visible || (raf == null && !resumeTimer)) return;
       cancelAnimationFrame(raf);
+      raf = null;
       clearTimeout(resumeTimer);
       resumeTimer = setTimeout(resume, 110);
     }
@@ -147,9 +172,14 @@ function Stage({
     const fromPreview = !!onReady && outgoing?.width === 1;
     if (fromPreview) onReady(false);
     function draw(now) {
-      raf = requestAnimationFrame(draw);
-      if (!inModal && document.body.style.overflow === 'hidden') return;
-      if (turns && !renderer.ready(scene)) return;
+      raf = null;
+      if (
+        (!inModal && document.body.style.overflow === 'hidden') ||
+        (turns && !renderer.ready(scene))
+      ) {
+        resumeTimer = setTimeout(resume, 90);
+        return;
+      }
       const dt =
         last == null
           ? 1 / 60
@@ -161,17 +191,10 @@ function Stage({
       const enter =
         still || fromPreview ? 0 : Math.max(0, 1 - (now - start) / 240) ** 3;
       const state = motion.advance(dt, still, controls.current.turn);
-      if (
-        still &&
-        staticFrame &&
-        state.rotation === staticFrame.rotation &&
-        state.earRotation === staticFrame.earRotation &&
-        state.tilt === staticFrame.tilt &&
-        mag === controls.current.zoom
-      )
-        return;
-      staticFrame = still ? state : null;
-      time = still ? 0 : time + dt;
+      remaining = still ? 0 : Math.max(0, remaining - dt);
+      time = still ? 0 : time + dt * Math.min(1, remaining / 0.55);
+      if (remaining > 0) schedule();
+      else last = null;
       if (gallery) {
         gallery.draw(time, state, enter);
       } else {
@@ -209,9 +232,10 @@ function Stage({
       ([entry]) => {
         cancelAnimationFrame(raf);
         clearTimeout(resumeTimer);
+        raf = resumeTimer = null;
         visible = entry.isIntersecting && entry.intersectionRatio > 0;
         if (paired && visible && (fromPreview || start != null))
-          pauseDuringScroll();
+          resumeTimer = setTimeout(resume, 100);
         else resume();
       },
       { threshold: 0.001 },
@@ -219,6 +243,9 @@ function Stage({
     visibility.observe(surface);
     return () => {
       disposed = true;
+      invalidate.current = null;
+      document.removeEventListener('visibilitychange', visibilityChange);
+      reduced.removeEventListener('change', wake);
       visibility.disconnect();
       observer.disconnect();
       clearTimeout(resumeTimer);

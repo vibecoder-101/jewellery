@@ -32,7 +32,7 @@ try {
     });
   const { products } = await (await api('shop')).json();
   assert.equal((await api('admin')).status, 401);
-  assert.equal(products.length, 15);
+  assert.equal(products.length, 50);
   const media = new Set(products.flatMap((p) => p.photos));
   assert.equal(
     [...media].filter((path) => path.startsWith('/images/detail-')).length,
@@ -40,20 +40,41 @@ try {
   );
   assert.equal(
     [...media].filter((path) => path.startsWith('/images/studio-')).length,
-    20,
+    56,
   );
   for (const url of media) assert(fs.existsSync('dist' + url), url);
   assert.equal(
     [...media].filter((url) => url.startsWith('/images/worn-')).length,
-    5,
+    41,
   );
   assert(!fs.existsSync('dist/Images_from_client'));
   assert.equal(products.filter((p) => p.model).length, 3);
-  assert(products.every((p) => p.image.startsWith('/images/studio-')));
+  for (const product of products) {
+    assert(product.image.startsWith('/images/studio-'), product.name);
+    assert.equal(product.photos[0], product.image);
+    if (product.photos.some((url) => url.startsWith('/images/closet-')))
+      assert.equal(
+        product.photos[1],
+        product.image.replace('/studio-', '/worn-'),
+      );
+    assert(
+      product.photos.some((url) => /^\/images\/(detail|closet)-/.test(url)),
+    );
+  }
+  for (const url of media) {
+    if (url.startsWith('/images/worn-'))
+      assert(fs.existsSync('dist' + url.replace('/worn-', '/look-')), url);
+    if (url.startsWith('/images/studio-'))
+      assert(fs.existsSync('dist' + url.replace('/studio-', '/card-')), url);
+  }
+  const clientShots = [...media].filter((u) => u.includes('/closet-'));
+  assert.equal(clientShots.length, 73);
+  for (const u of clientShots)
+    assert(fs.existsSync('dist' + u.replace('/closet-', '/preview-')));
   const catalogue = await b.newPage({ viewport: { width: 390, height: 844 } });
   await catalogue.goto(base + '/catalogue?collection=combos');
   await catalogue.waitForSelector('.products article');
-  assert.equal(await catalogue.locator('.products article').count(), 6);
+  assert.equal(await catalogue.locator('.products article').count(), 11);
   await catalogue
     .locator('.products article')
     .first()
@@ -83,11 +104,17 @@ try {
   await catalogue.waitForSelector('.edit-rail');
   for (const [i, [key, count]] of [
     ['short', 4],
-    ['long', 6],
-    ['sets', 2],
-    ['combos', 6],
+    ['long', 8],
+    ['sets', 7],
+    ['combos', 11],
+    ['chokers', 2],
+    ['kante', 3],
+    ['belts', 2],
+    ['champa', 3],
+    ['hair', 1],
+    ['black-beads', 13],
   ].entries()) {
-    await catalogue.locator('.edit-rail button').nth(i).click();
+    await catalogue.locator('#edits button').nth(i).click();
     await catalogue.waitForURL('**/catalogue?collection=' + key);
     assert.equal(await catalogue.locator('.products article').count(), count);
     await catalogue.goBack();

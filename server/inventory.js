@@ -1,6 +1,11 @@
 import samples from './samples.json' with { type: 'json' };
 import { defaults } from './logic.js';
-import { COLLECTIONS } from '../src/data/catalog.js';
+import additions from './client-december.json' with { type: 'json' };
+import {
+  COLLECTIONS,
+  additionalCategories,
+  buyOnly,
+} from '../src/data/catalog.js';
 
 // Each record describes one bookable piece. Matching lengths share a set option,
 // so a combined booking locks both physical necklaces.
@@ -226,25 +231,118 @@ export const inventory = designs.map(
   },
 );
 
+// A repeat angle is a gallery photo, never a second unit of stock.
+const december = additions.map(
+  ({
+    key,
+    name,
+    category,
+    subcategory,
+    craft,
+    shots,
+    story,
+    rate,
+    sale,
+    members = [],
+  }) => {
+    const photos = [
+      studio(shots[0]),
+      '/images/worn-' + shots[0] + '.webp',
+      ...shots.map((time) => '/images/closet-' + time + '.webp'),
+    ];
+    if (members.length && shots.includes('231650310'))
+      photos.push(studio('231650310'), '/images/worn-231650310.webp');
+    return {
+      id: 'ac-' + key,
+      sku: 'AC-' + key.toUpperCase(),
+      name,
+      category,
+      subcategory,
+      craft,
+      story,
+      region: 'Indian jewellery',
+      origin: '',
+      weightGrams: 0,
+      occasion: buyOnly({ category })
+        ? ['Everyday', 'Festive']
+        : ['Muhurtham', 'Reception', 'Festive'],
+      image: photos[0],
+      photos,
+      members: members.map((key) => 'ac-' + key),
+      bestseller: false,
+      model: false,
+      editorialReviewed: true,
+      rates: rate
+        ? { 1: rate, 3: rate + 80, 5: rate + 160, 7: rate + 240 }
+        : {},
+      deposit: rate ? rate * 2 : 0,
+      sale: sale ?? rate * 9,
+    };
+  },
+);
+export const catalogueVersion = 'client-catalogue-v4';
+
+// Only replace untouched December galleries. A changed price or description is
+// independent of the photos, so keep the existing product as the source of truth.
+export function studioUpdates(products, hasStudioCovers = false) {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const upgrades = [];
+  for (const { id, sku, image, photos } of december) {
+    const p = byId.get(id);
+    const previous = photos.filter((url) =>
+      hasStudioCovers
+        ? !url.startsWith('/images/worn-')
+        : url.startsWith('/images/closet-'),
+    );
+    if (
+      p &&
+      !p.retired &&
+      p.sku === sku &&
+      p.image === previous[0] &&
+      p.photos?.length === previous.length &&
+      previous.every((url, i) => p.photos[i] === url)
+    ) {
+      upgrades.push({ ...p, image, photos });
+    }
+  }
+  return upgrades;
+}
+
 // Preserve admin-created listings and order references on existing installations.
-export function catalogueUpdate(settings, products) {
+export function catalogueUpdate(settings, products, upgrading = false) {
   const updated = { ...settings };
-  if (updated.hero === '/images/campaign-wine.png')
+  if (settings.categories) {
+    updated.categories = [...settings.categories];
+    for (const category of additionalCategories) {
+      if (updated.categories.some((c) => c.id === category.id)) continue;
+      const conflict = updated.categories.some(
+        (c) => c.label.toLowerCase() === category.label.toLowerCase(),
+      );
+      updated.categories.push(
+        conflict
+          ? { ...category, label: category.label + ' (collection)' }
+          : category,
+      );
+    }
+  }
+  if (!upgrading && updated.hero === '/images/campaign-wine.png')
     updated.hero = defaults.hero;
-  if (updated.heritage === '/images/hero-editorial.jpg')
+  if (!upgrading && updated.heritage === '/images/hero-editorial.jpg')
     updated.heritage = defaults.heritage;
-  const retired = products.filter(
-    (p) =>
-      p.active &&
-      samples.some(
-        (s) =>
-          s.id === p.id &&
-          s.image === p.image &&
-          p.sku === s.sku &&
-          p.name === s.name,
-      ),
-  );
-  const added = inventory
+  const retired = upgrading
+    ? []
+    : products.filter(
+        (p) =>
+          p.active &&
+          samples.some(
+            (s) =>
+              s.id === p.id &&
+              s.image === p.image &&
+              p.sku === s.sku &&
+              p.name === s.name,
+          ),
+      );
+  const added = (upgrading ? december : [...inventory, ...december])
     .filter(
       (p) =>
         !products.some(

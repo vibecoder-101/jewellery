@@ -61,6 +61,15 @@ export async function checkCustomers(base, key, browser) {
   await page.goto(base + '/admin');
   await page.fill('input[type=password]', key);
   await page.click('button:has-text("Sign in")');
+  await page.click('button:has-text("Add product")');
+  const editor = page.locator('dialog');
+  await editor
+    .getByRole('combobox', { name: 'Category', exact: true })
+    .selectOption('black-beads');
+  assert.equal(await editor.getByText('1 Day Rental').count(), 0);
+  assert.equal(await editor.getByLabel('Refundable deposit').count(), 0);
+  assert.equal(await editor.getByLabel('Selling price').count(), 1);
+  await page.keyboard.press('Escape');
   await page.click('.adm-categories summary');
   await page.fill('.adm-categories input', 'Waist belts');
   const created = page.waitForResponse((r) =>
@@ -96,6 +105,26 @@ export async function checkCustomers(base, key, browser) {
   await api('admin/category', { id: category, remove: true }, 409);
   await api('admin/product', { ...product, category: 'not-a-category' }, 400);
   await api('admin/product', { ...product, sale: -1 }, 400);
+  await page.goto(base + '/catalogue?collection=black-beads');
+  await page.waitForSelector('.products article');
+  assert.equal(await page.locator('.products .modes button').count(), 13);
+  assert.equal(
+    await page
+      .locator('.products button:has-text("Rent"),.period-choice,.mast .date')
+      .count(),
+    0,
+  );
+  await page.click('.products .product');
+  await page.waitForSelector('.purchase-price');
+  assert.equal(await page.locator('.order-options,.rental-fields').count(), 0);
+  await page.click('button:has-text("Add to cart")');
+  await page.waitForSelector('.bag-item:has-text("Direct purchase")');
+  await page.click('button[aria-label="Remove item"]');
+  await page.keyboard.press('Escape');
+  await page.click('.mast-home');
+  await page.waitForSelector('.campaign');
+  const logo = await page.locator('.mast .brand-home').boundingBox();
+  assert(logo.x < 144);
   await page.goto(base + '/#terms');
   await page.click('#terms summary >> nth=0');
   await page.waitForSelector('#terms details[open] p');

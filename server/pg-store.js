@@ -1,6 +1,10 @@
 import { Pool } from 'pg';
 import { attachDatabasePool } from '@vercel/functions';
-import { catalogueUpdate } from './inventory.js';
+import {
+  catalogueUpdate,
+  catalogueVersion,
+  studioUpdates,
+} from './inventory.js';
 import { cartKey, checkoutCart } from './accounts.js';
 import { acceptNotification } from './webhook.js';
 import {
@@ -153,7 +157,8 @@ async function ensureSchemaAndSeed() {
         'ALTER TABLE closet_migrations ENABLE ROW LEVEL SECURITY',
       );
       const applied = await client.query(
-        "INSERT INTO closet_migrations (id) VALUES ('client-catalogue-v1') ON CONFLICT DO NOTHING RETURNING id",
+        'INSERT INTO closet_migrations (id) VALUES ($1) ON CONFLICT DO NOTHING RETURNING id',
+        [catalogueVersion],
       );
       if (applied.rowCount) {
         const settings =
@@ -162,7 +167,29 @@ async function ensureSchemaAndSeed() {
         const products = (
           await client.query('SELECT data FROM shop_products')
         ).rows.map((r) => r.data);
-        const { updated, retired, added } = catalogueUpdate(settings, products);
+        const imported = await client.query(
+          "SELECT id FROM closet_migrations WHERE id IN ('client-catalogue-v2','client-catalogue-v3')",
+        );
+        if (imported.rowCount) {
+          const hasStudioCovers = imported.rows.some(
+            (row) => row.id === 'client-catalogue-v3',
+          );
+          for (const p of studioUpdates(products, hasStudioCovers)) {
+            await client.query(
+              'UPDATE shop_products SET data=$1::jsonb WHERE id=$2',
+              [JSON.stringify(p), p.id],
+            );
+          }
+          return;
+        }
+        const previous = await client.query(
+          "SELECT 1 FROM closet_migrations WHERE id='client-catalogue-v1'",
+        );
+        const { updated, retired, added } = catalogueUpdate(
+          settings,
+          products,
+          previous.rowCount > 0,
+        );
         await client.query(
           "INSERT INTO shop_settings(id,data) VALUES ('shop',$1::jsonb) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
           [JSON.stringify(updated)],
@@ -172,13 +199,18 @@ async function ensureSchemaAndSeed() {
             'UPDATE shop_products SET active=false,data=$1::jsonb WHERE id=$2',
             [JSON.stringify({ ...p, active: false, retired: true }), p.id],
           );
+        const {
+          rows: [{ position }],
+        } = await client.query(
+          'SELECT COALESCE(MAX(position), -1) + 1 AS position FROM shop_products',
+        );
         for (let i = 0; i < added.length; i++) {
           const p = added[i];
           await client.query(
             `INSERT INTO shop_products (id, sku, position, active, data)
              VALUES ($1, $2, $3, $4, $5::jsonb)
              ON CONFLICT (id) DO NOTHING`,
-            [p.id, p.sku, i, Boolean(p.active), JSON.stringify(p)],
+            [p.id, p.sku, position + i, Boolean(p.active), JSON.stringify(p)],
           );
         }
       }

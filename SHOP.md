@@ -16,6 +16,8 @@ Each SKU represents one physical piece. The selected date is the first day of we
 
 In **Products ? Manage categories**, add a category, then assign a product to it. Published products make the category available to customers. Renaming it keeps the same ID and existing links. To remove a custom category, move all its products, including hidden ones, to another category. Built-in categories stay available. Each product has its own SKU. Use the subcategory and occasion fields for additional filters.
 
+Choose **Black Beads** in the product editor for purchase-only single chains. Enter the selling price. Rental fields, deposits and set membership are unavailable in this category. Other categories still support rental and purchase. The December catalogue update runs once per database, preserves existing listings and adds new pieces hidden if the shop is already live. Check the sample prices before switching out of demo mode. See [the catalogue notes](CATALOGUE.md) for the photo assignments.
+
 Customers can sign up at /account, edit their name and phone, save favourite pieces and see their own orders. The account page shows the current shop mode. Guests keep selections in session storage for this tab and can opt into merging them at sign-in. The /cart page rechecks availability, set contents, deposits and prices. A conflicting edit from another tab prompts a refresh. Signed-in checkout empties the cart in the same transaction as the order. Each POST to /api/orders needs the current mode, termsAccepted set to true and a UUID requestId. Reuse the same ID and body when retrying a request with an unknown outcome.
 
 ## Recording payments and returns

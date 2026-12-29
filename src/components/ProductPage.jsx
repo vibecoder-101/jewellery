@@ -16,13 +16,15 @@ import { RentalDates } from './HouseDialog';
 import ProductGallery from './ProductGallery';
 import {
   quote,
+  buyOnly,
   formatDKK as money,
   formatShortDate,
   getRentalWindow,
   today,
   whatsapp,
   productPath,
-  setPhoto,
+  galleryPhotos,
+  setName,
 } from '../data/catalog';
 
 export default function ProductPage({
@@ -37,7 +39,9 @@ export default function ProductPage({
   ...dates
 }) {
   const { products, settings } = useShop();
-  const [mode, choose] = useState(initialMode);
+  const [choice, choose] = useState(initialMode);
+  const saleOnly = buyOnly(piece);
+  const mode = saleOnly ? 'buy' : choice;
   const [set, selectSet] = useState(initialSet);
   if (!piece) return null;
   const { eventDate: date, rentalTier: days } = dates;
@@ -77,7 +81,7 @@ export default function ProductPage({
   const position = products.findIndex((p) => p.id === piece.id);
   const adjacent = (step) =>
     products[(position + step + products.length) % products.length];
-  const cover = set ? setPhoto(piece) : piece.image;
+  const photos = galleryPhotos(piece, set);
   const matches = products.filter((p) => piece.members.includes(p.id));
   return (
     <main className="piece-page">
@@ -106,7 +110,8 @@ export default function ProductPage({
             key={String(set)}
             piece={{
               ...piece,
-              photos: [cover, ...piece.photos.filter((url) => url !== cover)],
+              name: set ? setName(piece) : piece.name,
+              photos,
             }}
           />
           <div className="piece-caption">
@@ -119,35 +124,38 @@ export default function ProductPage({
             <p className="label">{piece.craft}</p>
             <WishlistButton saved={saved} onToggle={onSave} />
           </div>
-          <h1 tabIndex={-1}>
-            {set
-              ? piece.name.replace(/ (Short|Long) Haram$/, ' Combo')
-              : piece.name}
-          </h1>
+          <h1 tabIndex={-1}>{set ? setName(piece) : piece.name}</h1>
           <p className="note">
             {set ? 'Includes ' + line.names.join(' and ') + '.' : piece.story}
           </p>
 
-          <div
-            className="modes order-options"
-            role="group"
-            aria-label="Order type"
-          >
-            {['rent', 'buy'].map((k) => (
-              <button
-                key={k}
-                aria-pressed={k === mode}
-                onClick={() => choose(k)}
-              >
-                <span>
-                  {k === 'buy'
-                    ? 'Buy'
-                    : 'Rent for ' + days + (days === 1 ? ' day' : ' days')}
-                </span>
-                <strong>{money(k === 'buy' ? sale.fee : rent.fee)}</strong>
-              </button>
-            ))}
-          </div>
+          {saleOnly ? (
+            <div className="purchase-price">
+              <span>Purchase only</span>
+              <strong>{money(sale.fee)}</strong>
+            </div>
+          ) : (
+            <div
+              className="modes order-options"
+              role="group"
+              aria-label="Order type"
+            >
+              {['rent', 'buy'].map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={k === mode}
+                  onClick={() => choose(k)}
+                >
+                  <span>
+                    {k === 'buy'
+                      ? 'Buy'
+                      : 'Rent for ' + days + (days === 1 ? ' day' : ' days')}
+                  </span>
+                  <strong>{money(k === 'buy' ? sale.fee : rent.fee)}</strong>
+                </button>
+              ))}
+            </div>
+          )}
           {price(mode, true) && (
             <>
               <div
@@ -180,18 +188,20 @@ export default function ProductPage({
             </>
           )}
           {renting && <RentalDates {...dates} />}
-          <div className="piece-summary" aria-live="polite">
-            {renting && (
-              <div>
-                Refundable deposit <span>{money(rent.deposit)}</span>
-              </div>
-            )}
-            {renting && valid && win && (
-              <div>
-                Return by <span>{formatShortDate(win.returnDate)}</span>
-              </div>
-            )}
-          </div>
+          {!saleOnly && (
+            <div className="piece-summary" aria-live="polite">
+              {renting && (
+                <div>
+                  Refundable deposit <span>{money(rent.deposit)}</span>
+                </div>
+              )}
+              {renting && valid && win && (
+                <div>
+                  Return by <span>{formatShortDate(win.returnDate)}</span>
+                </div>
+              )}
+            </div>
+          )}
           {!line.open && (
             <p role="status" className="note">
               {renting
@@ -203,7 +213,7 @@ export default function ProductPage({
             className="action"
             disabled={!line.open || !valid || !accountReady}
             onClick={() => {
-              onAddToBag({ ...line, piece: { ...piece, image: cover } });
+              onAddToBag({ ...line, piece: { ...piece, image: photos[0] } });
             }}
           >
             {!valid ? 'Choose a valid date' : 'Add to cart'}{' '}
@@ -237,7 +247,7 @@ export default function ProductPage({
                 .filter(
                   (p) =>
                     p.id !== piece.id &&
-                    quote(products, p.id, false, mode, date, days).open,
+                    quote(products, p.id, false, mode, date, days)?.open,
                 )
                 .slice(0, 2)
                 .map((p) => (
@@ -279,10 +289,15 @@ export default function ProductPage({
             </details>
             <details>
               <summary>
-                Rentals &amp; returns <ChevronDown size={18} />
+                {saleOnly ? 'Returns' : 'Rentals & returns'}{' '}
+                <ChevronDown size={18} />
               </summary>
-              <p>{settings.rental}</p>
-              <p>{settings.refund}</p>
+              {!saleOnly && (
+                <>
+                  <p>{settings.rental}</p>
+                  <p>{settings.refund}</p>
+                </>
+              )}
               <p>{settings.returns}</p>
               <a href="#terms">All terms &amp; conditions</a>
             </details>

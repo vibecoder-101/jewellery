@@ -55,9 +55,14 @@ export default function PiecePhoto({
   const studio = src.match(/^\/images\/studio-(\d+)\.webp$/);
   const bounds = studio && margins[studio[1]];
   return (
-    <span className="editorial-photo">
+    <span
+      className="editorial-photo"
+      data-studio={!!studio || undefined}
+      data-client={src.startsWith('/images/closet-') || undefined}
+    >
       <img
         src={card}
+        decoding="async"
         srcSet={studio ? card + ' 630w, ' + src + ' 1122w' : undefined}
         sizes={studio ? sizes : undefined}
         className={bounds ? 'velvet-photo' : undefined}

@@ -38,6 +38,8 @@ function SignIn({ customer }) {
         <div className="account-portrait">
           <img
             src="/images/worn-36.webp"
+            srcSet="/images/look-36.webp 640w, /images/worn-36.webp 1122w"
+            sizes="(max-width: 760px) 30vw, min(40.5vw, 468px)"
             alt="Green drop Nakshi set worn with silk"
           />
         </div>

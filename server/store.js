@@ -1,5 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
-import { catalogueUpdate } from './inventory.js';
+import {
+  catalogueUpdate,
+  catalogueVersion,
+  studioUpdates,
+} from './inventory.js';
 import { cartKey, checkoutCart } from './accounts.js';
 import { acceptNotification } from './webhook.js';
 import {
@@ -41,20 +45,27 @@ export function openStore(file) {
     }
   }
   atomic(() => {
-    if (!list('client-catalogue-v1').length) {
-      const { updated, retired, added } = catalogueUpdate(
-        list('settings')[0] || defaults,
-        list('product'),
-      );
-      put('settings', 'shop', updated);
-      for (const product of retired)
-        put('product', product.id, {
-          ...product,
-          active: false,
-          retired: true,
-        });
-      for (const product of added) put('product', product.id, product);
-      put('client-catalogue-v1', 'applied', true);
+    if (!list(catalogueVersion).length) {
+      const hasStudioCovers = list('client-catalogue-v3').length > 0;
+      if (hasStudioCovers || list('client-catalogue-v2').length) {
+        for (const p of studioUpdates(list('product'), hasStudioCovers))
+          put('product', p.id, p);
+      } else {
+        const { updated, retired, added } = catalogueUpdate(
+          list('settings')[0] || defaults,
+          list('product'),
+          list('client-catalogue-v1').length > 0,
+        );
+        put('settings', 'shop', updated);
+        for (const product of retired)
+          put('product', product.id, {
+            ...product,
+            active: false,
+            retired: true,
+          });
+        for (const product of added) put('product', product.id, product);
+      }
+      put(catalogueVersion, 'applied', true);
     }
   });
   function snapshot(admin = false) {

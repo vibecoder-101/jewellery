@@ -312,7 +312,8 @@
   background: white;
 }
 .mast .brand-home {
-  width: var(--head);
+  justify-self: start;
+  width: calc(var(--head) - 4px);
   max-width: 100%;
 }
 footer .brand-home {
