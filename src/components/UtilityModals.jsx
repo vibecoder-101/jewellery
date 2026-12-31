@@ -3,10 +3,15 @@ import { useShop } from '../useShop';
 import React, { useState } from 'react';
 import HouseDialog, { RentalDates } from './HouseDialog';
 import { Search, ArrowRight } from 'lucide-react';
-import { today, whatsapp, checkPieceAvailability } from '../data/catalog';
+import {
+  today,
+  whatsapp,
+  checkPieceAvailability,
+  productPath,
+} from '../data/catalog';
 
 export function EventDateModal({ isOpen, onClose, ...dates }) {
-  const { products: JEWELLERY_CATALOG } = useShop();
+  const { products: JEWELLERY_CATALOG, settings } = useShop();
   if (!isOpen) return null;
   const count = JEWELLERY_CATALOG.filter(
     (p) =>
@@ -25,7 +30,9 @@ export function EventDateModal({ isOpen, onClose, ...dates }) {
       </p>
       <button
         className="action"
-        disabled={!dates.eventDate || dates.eventDate < today()}
+        disabled={
+          !dates.eventDate || dates.eventDate < today(settings.timeZone)
+        }
         onClick={() => {
           onClose();
           requestAnimationFrame(() =>
@@ -124,13 +131,26 @@ export function ConsultationModal({ isOpen, onClose }) {
   );
 }
 
-export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
+export function SearchOverlay({ groups, isOpen, onClose, onSelectPiece }) {
   const [query, setQuery] = useState('');
   const { products: JEWELLERY_CATALOG, settings } = useShop();
   if (!isOpen) return null;
-  const results = JEWELLERY_CATALOG.filter((p) =>
+  const belts = new Set(
+    JEWELLERY_CATALOG.filter((p) => p.category === 'belts').map((p) => p.id),
+  );
+  const sets = groups.flatMap((g) =>
+    g.items.filter((p) => p.completeSet && p.setCategory === g.id),
+  );
+  const results = [...sets, ...JEWELLERY_CATALOG].filter((p) =>
     [
       p.name,
+      p.category === 'belts' ||
+      (p.completeSet && p.members.some((id) => belts.has(id)))
+        ? 'Vaddanam'
+        : '',
+      p.alsoBridal
+        ? settings.categories.find((c) => c.id === 'bridal')?.label
+        : '',
       p.sku,
       p.story,
       p.craft,
@@ -169,7 +189,7 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
       {results.map((p) => (
         <button
           className="suggest"
-          key={p.id}
+          key={productPath(p)}
           onClick={() => {
             onClose();
             onSelectPiece(p);
@@ -178,7 +198,11 @@ export function SearchOverlay({ isOpen, onClose, onSelectPiece }) {
           <PiecePhoto src={p.image} />
           <span>
             {p.name}
-            <small>{p.craft}</small>
+            <small>
+              {p.completeSet
+                ? settings.categories.find((c) => c.id === p.setCategory)?.label
+                : p.craft}
+            </small>
           </span>
           <ArrowRight size={17} />
         </button>

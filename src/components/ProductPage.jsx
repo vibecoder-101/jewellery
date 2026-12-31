@@ -17,7 +17,7 @@ import ProductGallery from './ProductGallery';
 import {
   quote,
   buyOnly,
-  formatDKK as money,
+  formatMoney,
   formatShortDate,
   getRentalWindow,
   today,
@@ -39,6 +39,7 @@ export default function ProductPage({
   ...dates
 }) {
   const { products, settings } = useShop();
+  const money = (value) => formatMoney(value, settings.currency);
   const [choice, choose] = useState(initialMode);
   const saleOnly = buyOnly(piece);
   const mode = saleOnly ? 'buy' : choice;
@@ -60,7 +61,7 @@ export default function ProductPage({
   const renting = mode === 'rent';
   const line = renting ? rent : sale;
   const win = getRentalWindow(date, days);
-  const valid = !renting || date >= today();
+  const valid = !renting || date >= today(settings.timeZone);
   const message = [
     'Hello Aabharana Closet,',
     renting ? 'Rental booking enquiry' : 'Purchase enquiry',
@@ -82,6 +83,9 @@ export default function ProductPage({
   const adjacent = (step) =>
     products[(position + step + products.length) % products.length];
   const photos = galleryPhotos(piece, set);
+  const collection =
+    set && piece.setCategory ? piece.setCategory : piece.category;
+  const label = settings.categories.find((c) => c.id === collection)?.label;
   const matches = products.filter((p) => piece.members.includes(p.id));
   return (
     <main className="piece-page">
@@ -121,7 +125,11 @@ export default function ProductPage({
         </div>
         <div className="detail-copy">
           <div className="piece-heading">
-            <p className="label">{piece.craft}</p>
+            <p className="label">
+              {(set && piece.setCategory) || collection === 'bridal'
+                ? label
+                : piece.craft}
+            </p>
             <WishlistButton saved={saved} onToggle={onSave} />
           </div>
           <h1 tabIndex={-1}>{set ? setName(piece) : piece.name}</h1>
@@ -222,7 +230,8 @@ export default function ProductPage({
           </button>
           {settings.demo && (
             <p className="demo-note">
-              <Info size={15} /> Sample DKK prices &middot; Test orders only
+              <Info size={15} /> Sample {settings.currency} prices &middot; Test
+              orders only
             </p>
           )}
           {valid && (
@@ -269,7 +278,7 @@ export default function ProductPage({
               </summary>
               <dl>
                 {[
-                  ['Style', piece.subcategory],
+                  ['Style', set ? 'Complete set' : piece.subcategory],
                   ['Origin', piece.origin || piece.region],
                   [
                     'Weight',
@@ -306,7 +315,7 @@ export default function ProductPage({
       </section>
       {matches.length > 0 && (
         <section className="piece-matches">
-          <h2>Complete the look</h2>
+          <h2>{set ? 'Also available separately' : 'Complete the look'}</h2>
           {matches.map((item) => (
             <a key={item.id} href={productPath(item)}>
               <PiecePhoto src={item.image} sizes="clamp(110px, 12vw, 210px)" />

@@ -21,6 +21,7 @@ export default function ProductGallery({ piece }) {
   const { photos, name } = piece;
   const count = photos.length;
   const index = selected < count ? selected : 0;
+  const beltPhoto = photos[index] === '/images/worn-230249527.webp';
   const onModel = photos[index].startsWith('/images/worn-');
   const source = onModel
     ? 'AI model \u00b7 Approximate fit'
@@ -36,7 +37,7 @@ export default function ProductGallery({ piece }) {
     return (
       <div
         className="photo-gallery"
-        data-category={piece.category}
+        data-category={beltPhoto ? 'belts' : piece.category}
         role="group"
         aria-label={name + ' photos'}
         onKeyDown={(e) => {
@@ -91,9 +92,11 @@ export default function ProductGallery({ piece }) {
               }}
               src={photos[index]}
               alt={
-                onModel
-                  ? 'Model wearing ' + name
-                  : name + ' — photo ' + (index + 1)
+                beltPhoto
+                  ? 'Emerald Lattice vaddanam on a cream sari'
+                  : onModel
+                    ? 'Model wearing ' + name
+                    : name + ' — photo ' + (index + 1)
               }
             />
             {!full && (
@@ -126,6 +129,7 @@ export default function ProductGallery({ piece }) {
         </div>
         {source && (
           <p className="photo-source" aria-live="polite">
+            {beltPhoto && 'Vaddanam · '}
             {source}
             {styledWithChain.has(photos[index]) && ' · Neck chain not included'}
           </p>

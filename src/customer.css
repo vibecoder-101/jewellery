@@ -91,6 +91,7 @@
   font-weight: 500;
 }
 .client-form input,
+.cart-summary select,
 .cart-summary input:not([type='checkbox']) {
   display: block;
   width: 100%;

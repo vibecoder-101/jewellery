@@ -205,7 +205,7 @@ export default async function handler(req, res) {
         res.statusCode = 404;
         return send('Product unavailable', 'text/plain');
       }
-      const title = `${piece.name} | Indian jewellery in Denmark | Aabharana Closet`;
+      const title = `${piece.name} | Indian jewellery in the USA | Aabharana Closet`;
       const schema = {
         '@context': 'https://schema.org',
         '@type': 'Product',
@@ -215,7 +215,7 @@ export default async function handler(req, res) {
         description: piece.story,
         offers: {
           '@type': 'Offer',
-          priceCurrency: 'DKK',
+          priceCurrency: settings.currency,
           price: piece.sale,
           url: base + path,
           availability:

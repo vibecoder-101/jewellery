@@ -42,7 +42,7 @@ export function verifyNotification(raw, headers, now = Date.now()) {
       ['received', 'deposit', 'refund'].includes(type) &&
       Number.isSafeInteger(amount) &&
       amount > 0 &&
-      currency === 'DKK',
+      ['USD', 'DKK'].includes(currency),
     'Invalid payment event.',
   );
   return { eventId, paymentId, orderId, type, amount, currency, demo };
@@ -62,7 +62,8 @@ export function acceptNotification(order, event, previous, binding) {
     );
     return { duplicate: true };
   }
-  const { total, deposit } = orderAmounts(order.items);
+  const { total, deposit, currency } = orderAmounts(order.items);
+  ensure(event.currency === currency, 'Payment currency mismatch.');
   ensure(
     event.amount === (event.type === 'deposit' ? deposit : total),
     'Payment amount mismatch.',

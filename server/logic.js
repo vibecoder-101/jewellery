@@ -4,6 +4,7 @@ import { settlement, orderAmounts } from '../src/data/settlement.js';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   today,
+  zones,
   quote,
   RENTAL_TIERS,
   buyOnly,
@@ -16,7 +17,7 @@ export const defaults = {
   email: '',
   demo: true,
   about:
-    'Aabharana Closet brings Indian jewellery to celebrations in Denmark. Choose a single piece or a coordinated set to rent or keep.',
+    'Aabharana Closet brings Indian jewellery to celebrations across the US. Choose a single piece or a coordinated set to rent or keep.',
   reviews: '',
   rental:
     'Select the first day you will wear your jewellery. Rentals run for the selected number of calendar days. We arrange handover with you before confirmation.',
@@ -65,7 +66,7 @@ export function money(n, min = 0) {
       n >= min &&
       n <= 10000000 &&
       Math.round(n * 100) / 100 === n,
-    'Enter valid DKK prices with at most two decimals.',
+    'Enter valid prices with at most two decimals.',
   );
   return n;
 }
@@ -156,19 +157,35 @@ export function buildSnapshot(settings, rawProducts, rawOrders, admin = false) {
   settings = {
     ...settings,
     categories: settings.categories ?? CATEGORIES.slice(1),
+    timeZone:
+      settings.timeZone ??
+      (settings.demo ? 'America/New_York' : 'Europe/Copenhagen'),
+    currency: settings.currency ?? 'DKK',
+    paymentMethods: settings.paymentMethods ?? ['PayPal', 'PhonePe'],
+    about:
+      settings.about === defaults.about.replace('across the US', 'in Denmark')
+        ? defaults.about
+        : settings.about,
   };
   const orders = rawOrders
     .filter((order) => (order.demo ?? true) === settings.demo)
     .slice();
-  const products = rawProducts.map((p) => ({
-    ...p,
-    model: suites.some(
-      (s) =>
-        s.main === p.id && p.image === '/images/studio-' + s.photo + '.webp',
-    ),
-    photos: gallery(p),
-    bookedRanges: [],
-  }));
+  const products = rawProducts.map(({ holds = [], usdDraft, ...p }) => {
+    const visibleHolds = holds.filter((h) => h.demo === settings.demo);
+    return {
+      ...p,
+      currency: settings.currency,
+      timeZone: settings.timeZone,
+      ...(admin && { holds: visibleHolds, usdDraft }),
+      model: suites.some(
+        (s) =>
+          s.main === p.id && p.image === '/images/studio-' + s.photo + '.webp',
+      ),
+      photos: gallery(p),
+      bookedRanges: visibleHolds.map(({ start, end }) => ({ start, end })),
+    };
+  });
+
   const byId = new Map(products.map((p) => [p.id, p]));
   for (const order of orders) {
     if (order.status === 'cancelled') continue;
@@ -230,11 +247,33 @@ export function prepareCheckout(body, snapshot, owner = null) {
   };
 }
 export function receipt(order) {
-  return { id: order.id, ...orderAmounts(order.items) };
+  return {
+    id: order.id,
+    ...(order.paymentPreference && {
+      paymentPreference: order.paymentPreference,
+    }),
+    ...orderAmounts(order.items),
+  };
 }
 export function updateOrder(orders, action, body) {
   const order = orders.find((o) => o.id === body.id);
   ensure(order, 'Order not found in this shop mode.', 409);
+  if (action === 'fulfillment') {
+    ensure(order.status !== 'cancelled', 'This order was cancelled.', 409);
+    ensure(
+      ['arranging', 'pickup', 'shipped', 'delivered'].includes(body.stage),
+      'Choose a delivery status.',
+    );
+    order.fulfillment = {
+      stage: body.stage,
+      tracking:
+        body.stage === 'shipped' || body.stage === 'delivered'
+          ? text(body.tracking ?? '', 120, false)
+          : '',
+      note: text(body.note ?? '', 800, false),
+    };
+    return order;
+  }
   if (action === 'status') {
     ensure(
       ['pending', 'confirmed'].includes(order.status) &&
@@ -271,7 +310,15 @@ export function updateOrder(orders, action, body) {
       'Payment details changed. Refresh the order.',
       409,
     );
+    ensure(
+      ['', 'PayPal', 'PhonePe', 'Cash', 'Bank transfer', 'Other'].includes(
+        body.channel ?? '',
+      ),
+      'Unknown payment method.',
+    );
     const entry = {
+      channel: body.channel || '',
+      reference: text(body.reference ?? '', 120, false),
       type: summary.action,
       amount: summary.amount,
       currency: summary.currency,
@@ -286,6 +333,13 @@ export function updateOrder(orders, action, body) {
 export function validateAndBuildOrder(body, products, settings) {
   const customer = text(body.customer, 100);
   const contact = text(body.contact, 150);
+  const paymentPreference = body.paymentPreference ?? '';
+  ensure(
+    ['', ...(settings.paymentMethods ?? ['PayPal', 'PhonePe'])].includes(
+      paymentPreference,
+    ),
+    'Check the payment preference.',
+  );
   ensure(
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) ||
       (/^\+?[0-9 ()-]{7,25}$/.test(contact) &&
@@ -328,7 +382,7 @@ export function validateAndBuildOrder(body, products, settings) {
       ensure(
         typeof date === 'string' &&
           /^\d{4}-\d\d-\d\d$/.test(date) &&
-          date >= today() &&
+          date >= today(settings.timeZone) &&
           date < '9999-01-01' &&
           !isNaN(Date.parse(date)) &&
           new Date(date).toISOString().startsWith(date),
@@ -346,7 +400,8 @@ export function validateAndBuildOrder(body, products, settings) {
       409,
     );
     ensure(
-      entry.fee === line.fee &&
+      (entry.currency ?? 'DKK') === line.currency &&
+        entry.fee === line.fee &&
         entry.deposit === line.deposit &&
         JSON.stringify(entry.ids) === JSON.stringify(line.ids),
       'The selection or price changed. Please remove it and add it again.',
@@ -366,6 +421,7 @@ export function validateAndBuildOrder(body, products, settings) {
     demo: settings.demo,
     customer,
     contact,
+    paymentPreference,
     items,
     status: 'pending',
     created: new Date().toISOString(),
@@ -384,7 +440,9 @@ export function changeCategories(settings, products, body) {
     ensure(
       existing &&
         existing.id.startsWith('cat-') &&
-        !products.some((p) => p.category === existing.id),
+        !products.some(
+          (p) => p.category === existing.id || p.setCategory === existing.id,
+        ),
       'Only empty custom categories can be removed.',
       409,
     );
@@ -470,6 +528,23 @@ export function validateProductPayload(b, products, categories = CATEGORIES) {
     'Add at least one product photo.',
   );
   const photos = [...new Set(images.map(photo))];
+  const setCategory = b.members.length
+    ? (b.setCategory ?? old?.setCategory ?? '')
+    : '';
+  ensure(
+    setCategory === '' ||
+      categories.some(
+        (c) => c.id === setCategory && c.id !== 'all' && c.id !== 'black-beads',
+      ),
+    'Select a valid category for the complete set.',
+  );
+  const setPhotos = b.members.length
+    ? (b.setPhotos ?? old?.setPhotos ?? [])
+    : [];
+  ensure(
+    Array.isArray(setPhotos) && setPhotos.length <= 30,
+    'Use up to 30 set photos.',
+  );
   return {
     id,
     sku,
@@ -485,6 +560,13 @@ export function validateProductPayload(b, products, categories = CATEGORIES) {
     image: photos[0],
     editorialReviewed: true,
     photos,
+    alsoBridal:
+      b.alsoBridal === true &&
+      b.category !== 'bridal' &&
+      !b.members.length &&
+      !purchaseOnly,
+    setCategory,
+    setPhotos: [...new Set(setPhotos.map(photo))],
     model: !!old?.model && old.image === photos[0],
     rates,
     sale: money(b.sale, 0.01),
@@ -497,7 +579,25 @@ export function validateProductPayload(b, products, categories = CATEGORIES) {
 
 export function validateSettingsPayload(b, settings = {}) {
   ensure(typeof b.demo === 'boolean', 'Choose a valid shop mode.');
-  const s = { categories: settings.categories ?? CATEGORIES.slice(1) };
+  const s = {
+    categories: settings.categories ?? CATEGORIES.slice(1),
+    currency: settings.currency ?? 'DKK',
+    timeZone: b.timeZone ?? settings.timeZone ?? 'America/New_York',
+    paymentMethods: b.paymentMethods ??
+      settings.paymentMethods ?? ['PayPal', 'PhonePe'],
+  };
+  ensure(
+    typeof s.timeZone === 'string' && Object.hasOwn(zones, s.timeZone),
+    'Choose a store time zone.',
+  );
+  ensure(
+    Array.isArray(s.paymentMethods) &&
+      new Set(s.paymentMethods).size === s.paymentMethods.length &&
+      s.paymentMethods.every((method) =>
+        ['PayPal', 'PhonePe'].includes(method),
+      ),
+    'Check the payment preferences.',
+  );
   for (const k of Object.keys(defaults)) {
     s[k] =
       k === 'demo'
@@ -520,4 +620,22 @@ export function validateSettingsPayload(b, settings = {}) {
     'Set a business WhatsApp number before leaving sample mode.',
   );
   return s;
+}
+
+export function saveProduct(body, raw, snapshot) {
+  ensure(
+    (body.currency ?? 'DKK') === snapshot.settings.currency,
+    'Store currency changed. Reload before editing.',
+    409,
+  );
+  const next = validateProductPayload(
+    body,
+    snapshot.products,
+    snapshot.settings.categories,
+  );
+  const previous = raw.find((p) => p.id === next.id);
+  if (previous?.holds) next.holds = previous.holds;
+  if (previous?.usdDraft && buyOnly(previous) === buyOnly(next))
+    next.usdDraft = previous.usdDraft;
+  return next;
 }

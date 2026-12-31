@@ -22,6 +22,7 @@ const steps = [
   ],
 ];
 export default function HeritageAndProcess({
+  groups,
   showSpotlight,
   footerOnly,
   onFilterRegion,
@@ -82,8 +83,19 @@ export default function HeritageAndProcess({
           <Brand footer />
           <div>
             <h4>Collections</h4>
+            {groups
+              .filter((g) => g.id === 'bridal')
+              .map((g) => (
+                <button key={g.id} onClick={() => browse(g.id)}>
+                  {g.label}
+                </button>
+              ))}
             {settings.categories
-              .filter((c) => products.some((p) => p.category === c.id))
+              .filter(
+                (c) =>
+                  c.id !== 'bridal' &&
+                  products.some((p) => p.category === c.id),
+              )
               .slice(-3)
               .map((c) => (
                 <button key={c.id} onClick={() => browse(c.id)}>

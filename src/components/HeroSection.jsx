@@ -18,7 +18,7 @@ export default function HeroSection({ heroImage, onBrowse }) {
       </div>
       <div className="campaign-copy">
         <div>
-          <div className="kicker">Indian jewellery in Denmark</div>
+          <div className="kicker">Indian jewellery in the USA</div>
           <h1>
             Wear the tradition.
             <em>Return the treasure.</em>

@@ -1,4 +1,4 @@
-import { formatDKK } from '../data/catalog';
+import { formatMoney, zones } from '../data/catalog';
 import { settlement } from '../data/settlement';
 
 const actions = {
@@ -12,25 +12,33 @@ const past = {
   deposit: 'Deposit returned',
 };
 
-export default function OrderPayment({ order, busy, onRecord }) {
+export default function OrderPayment({ order, busy, onRecord, timeZone }) {
   const { label, action, amount, currency, held } = settlement(order);
-  function record() {
+  function record(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget));
     const prompt =
       actions[action] +
       ' of ' +
-      formatDKK(amount / 100) +
+      formatMoney(amount / 100, currency) +
       ' for ' +
       order.customer +
       '?\n\nOnly record money already exchanged outside the website. This will not transfer funds.';
     if (window.confirm(prompt))
-      onRecord('payment', { id: order.id, type: action, amount, currency });
+      onRecord('payment', {
+        id: order.id,
+        type: action,
+        amount,
+        currency,
+        ...data,
+      });
   }
   return (
     <div className="adm-payment">
       <div className="adm-payment-row">
         <span>
           <strong>{label}</strong>
-          {held > 0 && <> · {formatDKK(held / 100)} deposit</>}
+          {held > 0 && <> · {formatMoney(held / 100, currency)} deposit</>}
         </span>
         {order.pendingEvents?.length > 0 && (
           <small>
@@ -47,14 +55,30 @@ export default function OrderPayment({ order, busy, onRecord }) {
         {action &&
           !order.pendingEvents?.length &&
           !order.payments?.some((e) => e.method === 'adapter') && (
-            <button
-              type="button"
-              className="adm-btn"
-              disabled={busy}
-              onClick={record}
-            >
-              {actions[action]} · {formatDKK(amount / 100)}
-            </button>
+            <form className="ops-record" onSubmit={record}>
+              <select
+                name="channel"
+                aria-label="Actual payment method"
+                disabled={busy}
+              >
+                <option value="">Method unspecified</option>
+                {['PayPal', 'PhonePe', 'Cash', 'Bank transfer', 'Other'].map(
+                  (m) => (
+                    <option key={m}>{m}</option>
+                  ),
+                )}
+              </select>
+              <input
+                name="reference"
+                aria-label="Transaction reference"
+                maxLength={120}
+                placeholder="Reference (optional)"
+                disabled={busy}
+              />
+              <button type="submit" className="adm-btn" disabled={busy}>
+                {actions[action]} · {formatMoney(amount / 100, currency)}
+              </button>
+            </form>
           )}
       </div>
       {order.payments?.length > 0 && (
@@ -63,16 +87,18 @@ export default function OrderPayment({ order, busy, onRecord }) {
           {order.payments.map((event) => (
             <div className="adm-payment-row" key={event.type}>
               <span>
-                {past[event.type]} · {formatDKK(event.amount / 100)}
+                {past[event.type]} · {formatMoney(event.amount / 100, currency)}
+                {event.channel && <small> · {event.channel}</small>}
+                {event.reference && <small> · {event.reference}</small>}
                 {event.paymentId && <small> / {event.paymentId}</small>}
               </span>
               <time dateTime={event.recordedAt}>
-                {new Date(event.recordedAt).toLocaleString('en-DK', {
+                {new Date(event.recordedAt).toLocaleString('en-US', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
-                  timeZone: 'Europe/Copenhagen',
+                  timeZone,
                 })}{' '}
-                · Copenhagen
+                · {zones[timeZone]}
               </time>
             </div>
           ))}

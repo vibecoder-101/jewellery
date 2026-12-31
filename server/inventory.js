@@ -3,6 +3,7 @@ import { defaults } from './logic.js';
 import additions from './client-december.json' with { type: 'json' };
 import {
   COLLECTIONS,
+  CATEGORIES,
   additionalCategories,
   buyOnly,
 } from '../src/data/catalog.js';
@@ -251,7 +252,7 @@ const december = additions.map(
       ...shots.map((time) => '/images/closet-' + time + '.webp'),
     ];
     if (members.length && shots.includes('231650310'))
-      photos.push(studio('231650310'), '/images/worn-231650310.webp');
+      photos.push(studio('231650310'));
     return {
       id: 'ac-' + key,
       sku: 'AC-' + key.toUpperCase(),
@@ -280,7 +281,65 @@ const december = additions.map(
     };
   },
 );
-export const catalogueVersion = 'client-catalogue-v4';
+export const catalogueVersion = 'client-catalogue-v5';
+
+// The original choker and its optional set shared a gallery. Split only the
+// known set shots, preserving custom uploads, prices, visibility and stock IDs.
+function bridalProduct(p, seed = false) {
+  if (p.retired) return p;
+  if (
+    p.id === 'ac-victorian' &&
+    p.category === 'victorian' &&
+    p.name === 'Victorian Nakshi Bridal Combo' &&
+    !p.members.length &&
+    p.alsoBridal == null
+  )
+    return { ...p, alsoBridal: true };
+  if (p.id !== 'ac-replica-choker' || p.setPhotos) return p;
+  const oldPortrait = '/images/worn-231650310.webp';
+  const belt = '/images/worn-230249527.webp';
+  const originals = p.photos ?? [p.image];
+  const photos = originals.filter((url) => url !== oldPortrait);
+  const cover = studio('231650310');
+  const stock =
+    p.members.includes('ac-cz-belt') && p.members.includes('ac-replica-long');
+  if (!stock || !photos.length) {
+    return {
+      ...p,
+      image: photos[0] || cover,
+      photos: photos.length ? photos : [cover],
+    };
+  }
+  const combo = photos.filter((url) =>
+    /^\/images\/closet-(231650310|231538992|231514157|231702260)\.webp$/.test(
+      url,
+    ),
+  );
+  const setCover = photos.includes(cover) ? cover : combo.shift();
+  const uploads = photos.filter((url) => !url.startsWith('/images/'));
+  const setPhotos = [
+    ...new Set(
+      [
+        setCover,
+        ...(seed || originals.includes(oldPortrait) ? [belt] : []),
+        ...combo,
+        ...uploads,
+      ].filter(Boolean),
+    ),
+  ];
+  const individual = photos.filter(
+    (url) =>
+      !setPhotos.includes(url) || uploads.includes(url) || url === p.image,
+  );
+  const gallery = individual.length ? individual : photos;
+  return {
+    ...p,
+    setCategory: 'bridal',
+    setPhotos,
+    image: gallery[0],
+    photos: gallery,
+  };
+}
 
 // Only replace untouched December galleries. A changed price or description is
 // independent of the photos, so keep the existing product as the source of truth.
@@ -302,7 +361,7 @@ export function studioUpdates(products, hasStudioCovers = false) {
       p.photos?.length === previous.length &&
       previous.every((url, i) => p.photos[i] === url)
     ) {
-      upgrades.push({ ...p, image, photos });
+      upgrades.push(bridalProduct({ ...p, image, photos }, true));
     }
   }
   return upgrades;
@@ -350,6 +409,38 @@ export function catalogueUpdate(settings, products, upgrading = false) {
             old.id === p.id || old.sku.toLowerCase() === p.sku.toLowerCase(),
         ),
     )
-    .map((p) => ({ ...p, active: settings.demo }));
+    .map((p) => bridalProduct({ ...p, active: settings.demo }, true));
   return { updated, retired, added };
+}
+
+export function catalogueMigration(settings, products, version) {
+  const changes =
+    version < 2
+      ? catalogueUpdate(settings, products, version === 1)
+      : { updated: { ...settings }, retired: [], added: [] };
+  const updated = changes.updated;
+  const bridal = CATEGORIES.find((c) => c.id === 'bridal');
+  if (updated.categories) {
+    const taken = updated.categories.some(
+      (c) =>
+        c.id !== bridal.id &&
+        c.label.toLowerCase() === bridal.label.toLowerCase(),
+    );
+    const label = taken ? 'Bridal Jewellery Collection' : bridal.label;
+    updated.categories = updated.categories.map((c) =>
+      c.id === bridal.id && c.label === 'Celebrations' ? { ...c, label } : c,
+    );
+    if (!updated.categories.some((c) => c.id === bridal.id))
+      updated.categories.push({ ...bridal, label });
+  }
+  const changed =
+    version === 2 || version === 3
+      ? studioUpdates(products, version === 3)
+      : [];
+  for (const product of products) {
+    if (changed.some((p) => p.id === product.id)) continue;
+    const next = bridalProduct(product);
+    if (next !== product) changed.push(next);
+  }
+  return { ...changes, changed };
 }

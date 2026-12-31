@@ -50,9 +50,12 @@ export default function App() {
     followLink,
     browse,
   } = useStoreNavigation(products);
-  const featured = products.filter((p) => p.bestseller || hasPairing(p));
+  const picks = products.filter((p) => p.bestseller);
+  const featured = picks.length ? picks : products.filter(hasPairing);
   // Rental-first global booking state
-  const [eventDate, setEventDate] = useState(() => addDays(today(), 1));
+  const [eventDate, setEventDate] = useState(() =>
+    addDays(today(settings.timeZone), 1),
+  );
   const [rentalTier, setRentalTier] = useState(1);
   const [onlyAvailable, setOnlyAvailable] = useState(false);
 
@@ -61,7 +64,7 @@ export default function App() {
   const showWishlistOnly = selectedCategory === 'wishlist';
 
   // User state
-  const customer = useCustomer(products, settings.demo);
+  const customer = useCustomer(products, settings.demo, settings.timeZone);
   const { wishlist, items: bagItems, toggle: handleToggleWishlist } = customer;
   const cartPage = path === '/cart';
   const profile = path === '/account';
@@ -219,6 +222,7 @@ export default function App() {
           )}
 
           <HeritageAndProcess
+            groups={groups}
             showSpotlight={featured.length > 0}
             footerOnly={catalogue}
             onFilterRegion={handleNavFilter}
@@ -248,6 +252,7 @@ export default function App() {
       />
       {(cartPage || profile || path.startsWith('/product/')) && (
         <HeritageAndProcess
+          groups={groups}
           footerOnly
           showSpotlight={featured.length > 0}
           onFilterRegion={handleNavFilter}
@@ -273,6 +278,7 @@ export default function App() {
 
       {/* Instant Collection Search Overlay */}
       <SearchOverlay
+        groups={groups}
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectPiece={(piece) => openPiece(piece)}

@@ -2,7 +2,13 @@ import PiecePhoto from './PiecePhoto';
 import { useRef, useState } from 'react';
 import { ChevronDown, ArrowUpRight, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useShop } from '../useShop';
-import { cardPhoto, photoSources, whatsapp, productPath } from '../data/catalog';
+import {
+  cardPhoto,
+  photoSources,
+  whatsapp,
+  productPath,
+} from '../data/catalog';
+import { hasPairing } from './pairings';
 import JewelleryShowcase from './JewelleryShowcase';
 import PhotoSwap from './PhotoSwap';
 import './features.css';
@@ -14,6 +20,14 @@ export function Highlights({ featured }) {
   const [position, setPosition] = useState(0);
   const index = featured.length ? position % featured.length : 0;
   const piece = featured[index];
+  const [modelIndex, selectModel] = useState(0);
+  const models = products.filter(hasPairing);
+
+  function chooseModel(next) {
+    const position = featured.indexOf(models[next]);
+    if (position >= 0) setPosition(position);
+    selectModel(next);
+  }
   // Show the latest piece from three different collections when possible.
   const recent = products.slice().reverse();
   const arrivals = [];
@@ -43,6 +57,7 @@ export function Highlights({ featured }) {
   function step(delta) {
     const next = (index + delta + featured.length) % featured.length;
     setPosition(next);
+    if (hasPairing(featured[next])) selectModel(models.indexOf(featured[next]));
   }
   return (
     <>
@@ -161,9 +176,9 @@ export function Highlights({ featured }) {
         </section>
       )}
       <JewelleryShowcase
-        featured={featured}
-        index={index}
-        onSelect={setPosition}
+        featured={models}
+        index={modelIndex}
+        onSelect={chooseModel}
       />
     </>
   );
@@ -212,7 +227,7 @@ export function StoreInfo() {
       {(s.email || s.whatsapp) && (
         <div id="contact">
           <h2>Contact Us</h2>
-          <p>Aabharana Closet · Denmark</p>
+          <p>Aabharana Closet · USA</p>
           {s.email && (
             <a className="under" href={'mailto:' + s.email}>
               {s.email}

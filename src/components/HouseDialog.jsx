@@ -1,3 +1,4 @@
+import { useShop } from '../useShop';
 import { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { today, RENTAL_TIERS } from '../data/catalog';
@@ -61,6 +62,7 @@ export function RentalDates({
   rentalTier,
   setRentalTier,
 }) {
+  const { settings } = useShop();
   return (
     <div className="rental-fields">
       <label>
@@ -68,7 +70,7 @@ export function RentalDates({
         <input
           id="inspector-event-date"
           type="date"
-          min={today()}
+          min={today(settings.timeZone)}
           value={eventDate}
           onChange={(e) => setEventDate(e.target.value)}
         />

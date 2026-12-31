@@ -90,10 +90,10 @@ export default function useStoreNavigation(products) {
         : page.path === '/cart'
           ? 'My cart | Aabharana Closet'
           : piece
-            ? piece.name + ' | Indian jewellery in Denmark | Aabharana Closet'
+            ? piece.name + ' | Indian jewellery in the USA | Aabharana Closet'
             : page.path === '/catalogue'
               ? 'Jewellery Catalogue | Aabharana Closet'
-              : 'Aabharana Closet | Indian Jewellery Rental & Sales in Denmark';
+              : 'Aabharana Closet | Indian Jewellery Rental & Sales in the USA';
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) canonical.href = location.origin + page.path;
     const schema = document.querySelector('script[type="application/ld+json"]');
@@ -101,7 +101,7 @@ export default function useStoreNavigation(products) {
       schema.remove();
     document.querySelector('meta[name="description"]').content = piece
       ? piece.story.slice(0, 160)
-      : 'Rent or buy Indian bridal jewellery in Denmark. Browse necklaces, jhumkas and complete wedding sets with one-day rentals and prices in DKK.';
+      : 'Rent or buy Indian bridal jewellery in the USA. Browse necklaces, jhumkas and complete wedding sets with one-day rentals.';
   }, [piece, page.path]);
   return {
     path: page.path,

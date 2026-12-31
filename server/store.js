@@ -1,9 +1,6 @@
+import { stockActions, changeStock } from './management.js';
 import { DatabaseSync } from 'node:sqlite';
-import {
-  catalogueUpdate,
-  catalogueVersion,
-  studioUpdates,
-} from './inventory.js';
+import { catalogueMigration, catalogueVersion } from './inventory.js';
 import { cartKey, checkoutCart } from './accounts.js';
 import { acceptNotification } from './webhook.js';
 import {
@@ -14,7 +11,7 @@ import {
   prepareCheckout,
   receipt,
   updateOrder,
-  validateProductPayload,
+  saveProduct,
   validateSettingsPayload,
 } from './logic.js';
 
@@ -46,25 +43,22 @@ export function openStore(file) {
   }
   atomic(() => {
     if (!list(catalogueVersion).length) {
-      const hasStudioCovers = list('client-catalogue-v3').length > 0;
-      if (hasStudioCovers || list('client-catalogue-v2').length) {
-        for (const p of studioUpdates(list('product'), hasStudioCovers))
-          put('product', p.id, p);
-      } else {
-        const { updated, retired, added } = catalogueUpdate(
-          list('settings')[0] || defaults,
-          list('product'),
-          list('client-catalogue-v1').length > 0,
-        );
-        put('settings', 'shop', updated);
-        for (const product of retired)
-          put('product', product.id, {
-            ...product,
-            active: false,
-            retired: true,
-          });
-        for (const product of added) put('product', product.id, product);
-      }
+      const version =
+        [4, 3, 2, 1].find((v) => list('client-catalogue-v' + v).length) ?? 0;
+      const { updated, retired, added, changed } = catalogueMigration(
+        list('settings')[0] || defaults,
+        list('product'),
+        version,
+      );
+      put('settings', 'shop', updated);
+      for (const product of retired)
+        put('product', product.id, {
+          ...product,
+          active: false,
+          retired: true,
+        });
+      for (const product of [...added, ...changed])
+        put('product', product.id, product);
       put(catalogueVersion, 'applied', true);
     }
   });
@@ -118,16 +112,17 @@ export function openStore(file) {
   }
   function manage(action, b) {
     return atomic(() => {
-      const { products, orders, settings } = snapshot(true);
-      if (action === 'status' || action === 'payment') {
+      const current = snapshot(true);
+      const { products, orders, settings } = current;
+      if (['status', 'payment', 'fulfillment'].includes(action)) {
         const order = updateOrder(orders, action, b);
         put('order', order.id, order);
+      } else if (stockActions.includes(action)) {
+        const result = changeStock(action, b, list('product'), current);
+        for (const p of result.changes) put('product', p.id, p);
+        if (result.settings) put('settings', 'shop', result.settings);
       } else if (action === 'product') {
-        const product = validateProductPayload(
-          b,
-          products,
-          settings.categories,
-        );
+        const product = saveProduct(b, list('product'), current);
         put('product', product.id, product);
       } else if (action === 'category') {
         put('settings', 'shop', changeCategories(settings, products, b));

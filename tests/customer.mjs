@@ -69,6 +69,10 @@ export async function checkCustomers(base, key, browser) {
   assert.equal(await editor.getByText('1 Day Rental').count(), 0);
   assert.equal(await editor.getByLabel('Refundable deposit').count(), 0);
   assert.equal(await editor.getByLabel('Selling price').count(), 1);
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.keyboard.press('Escape');
+  assert(await editor.isVisible());
+  page.once('dialog', (dialog) => dialog.accept());
   await page.keyboard.press('Escape');
   await page.click('.adm-categories summary');
   await page.fill('.adm-categories input', 'Waist belts');
@@ -260,6 +264,7 @@ export async function checkCustomers(base, key, browser) {
   await page.click('.client-welcome a');
   await page.waitForSelector('.cart-page .bag-item');
   await screen('mobile-cart');
+  await page.selectOption('select[name=paymentPreference]', 'PhonePe');
   await page.check('.cart-page input[type=checkbox]');
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/orders'));
   await page.click('button:has-text("Place test order")');
@@ -269,10 +274,27 @@ export async function checkCustomers(base, key, browser) {
   assert.equal(after.orders.length, 1);
   const order = after.orders[0];
   assert.equal(
+    (await api('admin')).orders.find((o) => o.id === order.id)
+      .paymentPreference,
+    'PhonePe',
+  );
+  assert.equal(
     (await (await post('orders', (await sent).postDataJSON())).json()).id,
     order.id,
   );
   assert.equal(order.total, Math.round(product.sale * 100));
+  await api('admin/fulfillment', {
+    id: order.id,
+    stage: 'shipped',
+    tracking: 'AC-456',
+    note: 'Staff eyes only',
+  });
+  const shipped = await session();
+  assert.deepEqual(shipped.orders[0].fulfillment, {
+    stage: 'shipped',
+    tracking: 'AC-456',
+  });
+  assert(!JSON.stringify(shipped).includes('Staff eyes only'));
   await api('admin/product', { ...changed, active: false });
   const payment = {
     eventId: 'evt-received',

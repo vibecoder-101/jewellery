@@ -44,11 +44,12 @@ export function cartLine({
   fee,
   deposit,
   names,
+  currency,
 }) {
-  return { id, set, mode, date, days, ids, fee, deposit, names };
+  return { id, set, mode, date, days, ids, fee, deposit, names, currency };
 }
 
-export function useCustomer(products, demo) {
+export function useCustomer(products, demo, timeZone) {
   const [state, set] = useState(null);
   const [error, fail] = useState('');
   const [saving, busy] = useState(false);
@@ -203,7 +204,8 @@ export function useCustomer(products, demo) {
     );
     const stale =
       !live?.open ||
-      (line.mode === 'rent' && line.date < today()) ||
+      (line.currency ?? 'DKK') !== live.currency ||
+      (line.mode === 'rent' && line.date < today(timeZone)) ||
       live.fee !== line.fee ||
       live.deposit !== line.deposit ||
       JSON.stringify(live.ids) !== JSON.stringify(line.ids);

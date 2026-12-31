@@ -121,7 +121,7 @@ Use the image as precise jewellery reference for a high jewellery fashion photog
 
 The v4 migration adds model views to v3 studio galleries and both velvet covers and model views to older v2 galleries. It updates an existing listing only when the SKU, cover and full ordered gallery still match the import. It preserves pricing, stock visibility and admin changes. Before publishing, compare the generated covers with the actual pieces, especially bead counts, clasps and stone settings.
 
-All 35 additions have a model view in the second gallery position. The full Emerald Fan set uses a different portrait from the individual choker. These are AI styling illustrations with approximate fit. Source photos provide relative proportions but no physical measurements. The shorter matching Chandra Haram piece is styled as a bracelet. Confirm its intended use and verify lengths, pendant widths and fit with the owner before publishing. The gallery uses worn-ID.webp for the full view and look-ID.webp for previews.
+All 35 additions have a model view in the second gallery position. The v5 catalogue separates the Emerald Fan set from the choker. The set opens with studio-231650310.webp followed by the vaddanam close-up worn-230249527.webp. The choker keeps worn-232235182.webp. The old teal-sari portrait is no longer assigned to either gallery. The Bridal Jewellery collection reuses the bridal category ID, four existing combos, the Victorian Nakshi Bridal Combo and the Emerald Fan set. These are AI styling illustrations with approximate fit. Source photos provide relative proportions but no physical measurements. The shorter matching Chandra Haram piece is styled as a bracelet. Confirm its intended use and verify lengths, pendant widths and fit with the owner before publishing. The gallery uses worn-ID.webp for the full view and look-ID.webp for previews.
 
 The new batch contains 74 photographs. The repeated 235951719 file is included once. Video clips remain in the private source folder. Gallery numbers below identify the time portion of each PXL filename. The first photo ID identifies the source for each of the 35 AI studio covers. The Emerald Fan complete bridal set has a separate cover from photo 231650310. Each has a gallery file (studio-ID.webp) and a smaller card file (card-ID.webp). All 73 distinct original views remain available in the galleries. All prices are sample DKK values. Confirm pricing and physical stock before launch.
 
@@ -135,7 +135,8 @@ The new batch contains 74 photographs. The repeated 235951719 file is included o
 | Floral Champa Swaralu | Champa Swaralu | 004230647, 004224613 |
 | Lakshmi Pearl Hair Ornament | Hair jewellery | 003929216, 003918368 |
 | Scalloped CZ Choker | Choker | 232812961 |
-| Emerald Fan Choker | Choker | 232235182, 232151297, 231650310, 231538992, 231514157, 231702260 |
+| Emerald Fan Choker | Choker | 232235182, 232151297 |
+| Emerald Fan Bridal Set | Complete set using existing stock | 231650310, 231538992, 231514157, 231702260 |
 | Emerald Fringe Long Haram | Long haram | 231956586 |
 | Emerald Lattice Hip Belt | Hip belt | 230249527, 230226111, 230258690 |
 | Nakshi Temple Hip Belt | Hip belt | 225629021, 225514818 |

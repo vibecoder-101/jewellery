@@ -1,3 +1,4 @@
+import { checkOperations } from './tests/operations.mjs';
 import { checkCustomers } from './tests/customer.mjs';
 import { checkPayments } from './tests/payments.mjs';
 import { preview } from 'vite';
@@ -6,7 +7,7 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import { quote, today, addDays, formatDKK } from './src/data/catalog.js';
+import { quote, today, addDays, formatMoney } from './src/data/catalog.js';
 const dir = fs.mkdtempSync(join(tmpdir(), 'closet-qa-'));
 delete process.env.CLOSET_ADMIN_KEY;
 process.env.CLOSET_DATA = dir;
@@ -33,7 +34,9 @@ try {
   const { products } = await (await api('shop')).json();
   assert.equal((await api('admin')).status, 401);
   assert.equal(products.length, 50);
-  const media = new Set(products.flatMap((p) => p.photos));
+  const media = new Set(
+    products.flatMap((p) => [...p.photos, ...(p.setPhotos ?? [])]),
+  );
   assert.equal(
     [...media].filter((path) => path.startsWith('/images/detail-')).length,
     34,
@@ -45,7 +48,7 @@ try {
   for (const url of media) assert(fs.existsSync('dist' + url), url);
   assert.equal(
     [...media].filter((url) => url.startsWith('/images/worn-')).length,
-    41,
+    40,
   );
   assert(!fs.existsSync('dist/Images_from_client'));
   assert.equal(products.filter((p) => p.model).length, 3);
@@ -81,7 +84,10 @@ try {
       return new URL(img.currentSrc).pathname;
     });
   assert.equal(await loadedPhoto(photo), '/images/look-004140043.webp');
-  assert.match(await catalogue.innerText('.photo-source'), /Neck chain not included/);
+  assert.match(
+    await catalogue.innerText('.photo-source'),
+    /Neck chain not included/,
+  );
   await catalogue.click('.photo-zoom');
   assert.equal(
     await loadedPhoto(catalogue.locator('.photo-preview .photo-zoom img')),
@@ -90,6 +96,25 @@ try {
   await catalogue.keyboard.press('Escape');
   await catalogue.click('.piece-portrait .photo-prev');
   assert.doesNotMatch(await catalogue.innerText('.photo-source'), /Neck chain/);
+  await catalogue.goto(base + '/catalogue?collection=bridal');
+  await catalogue.click('.product:has-text("Emerald Fan Bridal Set")');
+  await catalogue.waitForURL('**/product/ac-replica-choker?set=1');
+  assert.equal(await catalogue.locator('.set-items img').count(), 3);
+  assert.equal(
+    await catalogue.textContent('.piece-heading .label'),
+    'Bridal Jewellery',
+  );
+  await catalogue.click('[aria-label="Show photo 2"]');
+  assert.equal(await loadedPhoto(photo), '/images/look-230249527.webp');
+  await catalogue.click('.photo-zoom');
+  assert.equal(
+    await loadedPhoto(catalogue.locator('.photo-preview .photo-zoom img')),
+    '/images/worn-230249527.webp',
+  );
+  await catalogue.keyboard.press('Escape');
+  await catalogue.click('button:has-text("Individual piece")');
+  await catalogue.click('[aria-label="Show photo 2"]');
+  assert.equal(await loadedPhoto(photo), '/images/look-232235182.webp');
   await catalogue.goto(base + '/catalogue?collection=combos');
   await catalogue.waitForSelector('.products article');
   assert.equal(await catalogue.locator('.products article').count(), 11);
@@ -126,6 +151,7 @@ try {
     ['sets', 7],
     ['combos', 11],
     ['chokers', 2],
+    ['bridal', 6],
     ['kante', 3],
     ['belts', 2],
     ['champa', 3],
@@ -187,11 +213,11 @@ try {
     assert.equal(await period.getAttribute('aria-pressed'), 'true');
     assert.equal(
       await first.locator('.modes strong').first().textContent(),
-      formatDKK(itemForPrices.rates[days]),
+      formatMoney(itemForPrices.rates[days]),
     );
     assert.equal(
       await first.locator('.modes strong').last().textContent(),
-      formatDKK(itemForPrices.sale),
+      formatMoney(itemForPrices.sale),
     );
   }
   await catalogue.click('.event-choice button');
@@ -345,8 +371,46 @@ try {
   await a.goto(base + '/admin');
   await a.fill('input[type=password]', key);
   await a.click('button:has-text("Sign in")');
+  await a.click('.adm-nav-item:has-text("Products")');
   await a.waitForSelector('.suggest');
-  await a.click('button:has-text("Add product")');
+  await a.selectOption('[aria-label="Filter by category"]', 'bridal');
+  const emeraldRow = a.locator('.suggest:has-text("Emerald Fan Bridal Set")');
+  assert.match(await emeraldRow.innerText(), /815/);
+  await emeraldRow.click();
+  const setImage = a
+    .locator('dialog .adm-gallery')
+    .first()
+    .locator('.photo-list img')
+    .nth(1);
+  assert.equal(
+    await setImage.getAttribute('src'),
+    '/images/look-230249527.webp',
+  );
+  await a.setInputFiles(
+    '[aria-label="Replace set photo 2"]',
+    'public/images/closet-230249527.webp',
+  );
+  await a.waitForSelector('dialog .photo-list img[src^="/media/"]');
+  const replacement = await setImage.getAttribute('src');
+  await a.click('button:has-text("Save changes")');
+  await a.waitForSelector('dialog', { state: 'hidden' });
+  const savedChoker = (await (await api('shop')).json()).products.find(
+    (p) => p.id === 'ac-replica-choker',
+  );
+  assert.equal(savedChoker.setPhotos[1], replacement);
+  assert.equal(savedChoker.photos[1], '/images/worn-232235182.webp');
+  await a.click('button:has-text("Add to Bridal Jewellery")');
+  const productForm = a.locator('dialog');
+  assert.equal(
+    await productForm
+      .getByRole('combobox', { name: 'Category', exact: true })
+      .inputValue(),
+    'bridal',
+  );
+  assert.equal(
+    await productForm.getByLabel('Subcategory', { exact: true }).inputValue(),
+    'Combo set',
+  );
   await a.locator('dialog').getByLabel('Product name').fill('Test jewels');
   await a.locator('dialog').getByLabel('SKU').fill('QA-1');
   await a.setInputFiles('input[type=file]', [
@@ -370,14 +434,25 @@ try {
     'Refundable deposit': '100',
   }))
     await a.locator('dialog').getByLabel(name, { exact: true }).fill(value);
-  await a.click('button:has-text("Save changes")');
+  await a.click('button:has-text("Save & add another")');
+  await a.waitForSelector('dialog input[type=file][required]');
+  assert.equal(
+    await productForm
+      .getByRole('combobox', { name: 'Category', exact: true })
+      .inputValue(),
+    'bridal',
+  );
+  assert.equal(await productForm.getByLabel('Product name').inputValue(), '');
+  await a.keyboard.press('Escape');
   await a.waitForSelector('button:has-text("Test jewels")');
   await a.reload();
   await a.fill('input[type=password]', key);
   await a.click('button:has-text("Sign in")');
+  await a.click('.adm-nav-item:has-text("Products")');
   await a.waitForSelector('button:has-text("Test jewels")');
   console.log('Admin upload and save passed');
-  await a.click('button:has-text("Shop details")');
+  await a.click('.adm-nav-item:has-text("Shop details")');
+  await a.click('button:has-text("Edit shop details")');
   await a.locator('dialog input[type=tel]').fill('+45 12345678');
   await a.click('button:has-text("Save changes")');
   await a.waitForSelector('dialog', { state: 'hidden' });
@@ -719,9 +794,12 @@ try {
       );
       await p.emulateMedia({ reducedMotion: 'reduce' });
       assert(
-        await p.locator('#jewellery-3d').evaluate(
-          (track) => track.offsetHeight === track.firstElementChild.offsetHeight,
-        ),
+        await p
+          .locator('#jewellery-3d')
+          .evaluate(
+            (track) =>
+              track.offsetHeight === track.firstElementChild.offsetHeight,
+          ),
       );
       await p.click('.showcase-choices button:has-text("Matt Gold")');
       await p.waitForFunction(
@@ -787,6 +865,7 @@ try {
     'Admin rental, confirmation, receipt, return and deposit history passed',
   );
   await checkCustomers(base, key, b);
+  await checkOperations(api, base, key, b);
   assert.deepEqual(errors, []);
 } finally {
   await b.close();

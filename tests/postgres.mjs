@@ -1,3 +1,4 @@
+import { checkOperations } from './operations.mjs';
 import { checkCustomers } from './customer.mjs';
 // A disposable cluster on loopback only. Never use the configured deployment database.
 import { execFileSync } from 'node:child_process';
@@ -131,6 +132,7 @@ try {
   );
   assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
   await checkCustomers(base, key, b);
+  await checkOperations(api, base, key, b);
   console.log('Vercel handler with PostgreSQL and mobile admin passed');
 } finally {
   await b?.close();

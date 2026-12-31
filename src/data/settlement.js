@@ -1,11 +1,16 @@
-﻿// Convert each quoted line once so the checkout and both stores agree down to the øre.
+﻿// Convert each quoted line once so the checkout and both stores agree in minor units.
 export function orderAmounts(items) {
   const fees = items.reduce((sum, item) => sum + Math.round(item.fee * 100), 0);
   const deposit = items.reduce(
     (sum, item) => sum + Math.round(item.deposit * 100),
     0,
   );
-  return { currency: 'DKK', fees, deposit, total: fees + deposit };
+  return {
+    currency: items[0]?.currency ?? 'DKK',
+    fees,
+    deposit,
+    total: fees + deposit,
+  };
 }
 
 export function settlement(order) {

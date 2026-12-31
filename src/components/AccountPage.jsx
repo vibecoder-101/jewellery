@@ -8,7 +8,7 @@ import {
   LogOut,
   ChevronDown,
 } from 'lucide-react';
-import { formatDKK, productPath, getRentalWindow } from '../data/catalog';
+import { formatMoney, productPath, getRentalWindow } from '../data/catalog';
 import PiecePhoto from './PiecePhoto';
 import { useShop } from '../useShop';
 
@@ -254,7 +254,7 @@ export default function AccountPage({ customer }) {
                             : ''}
                         </h3>
                       </div>
-                      <strong>{formatDKK(o.total / 100)}</strong>
+                      <strong>{formatMoney(o.total / 100, o.currency)}</strong>
                       <ChevronDown size={17} />
                     </summary>
                     {o.items.map((item, i) => (
@@ -266,12 +266,24 @@ export default function AccountPage({ customer }) {
                             ' · Return by ' +
                             getRentalWindow(item.date, item.days).returnDate
                           : 'Purchase'}{' '}
-                        · {formatDKK(item.fee)}
+                        · {formatMoney(item.fee, o.currency)}
                         {item.deposit > 0 &&
-                          ' + ' + formatDKK(item.deposit) + ' deposit'}
+                          ' + ' +
+                            formatMoney(item.deposit, o.currency) +
+                            ' deposit'}
                       </p>
                     ))}
                     <p>{o.payment}</p>
+                    {o.fulfillment && o.status !== 'cancelled' && (
+                      <p>
+                        Delivery ·{' '}
+                        {o.fulfillment.stage === 'pickup'
+                          ? 'Ready for pickup'
+                          : o.fulfillment.stage}{' '}
+                        {o.fulfillment.tracking &&
+                          ' · Tracking ' + o.fulfillment.tracking}
+                      </p>
+                    )}
                     <small>Reference {o.id}</small>
                   </details>
                 ))}

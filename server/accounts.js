@@ -251,6 +251,13 @@ export async function account(req, res, action, body, store) {
       created: o.created,
       status: o.status,
       items: o.items,
+      currency: settlement(o).currency,
+      ...(o.fulfillment && {
+        fulfillment: {
+          stage: o.fulfillment.stage,
+          tracking: o.fulfillment.tracking,
+        },
+      }),
       payment: settlement(o).label,
       total: settlement(o).total,
     })),
@@ -259,6 +266,7 @@ export async function account(req, res, action, body, store) {
 function sameLine(item, line) {
   return (
     item &&
+    (item.currency ?? 'DKK') === (line.currency ?? 'DKK') &&
     ['id', 'mode', 'set', 'date', 'days', 'fee', 'deposit'].every(
       (k) => line[k] === item[k],
     ) &&

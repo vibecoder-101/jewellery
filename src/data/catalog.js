@@ -30,7 +30,7 @@ export const CATEGORIES = [
   { id: 'temple', label: 'Temple Sets' },
   { id: 'bangles', label: 'Bangles' },
   { id: 'rings', label: 'Rings' },
-  { id: 'bridal', label: 'Celebrations' },
+  { id: 'bridal', label: 'Bridal Jewellery' },
   ...additionalCategories,
 ];
 const types = [
@@ -45,6 +45,15 @@ export function shoppingGroups(
   days,
   categories = CATEGORIES.slice(1),
 ) {
+  const combos = comboListings(products, date, days);
+  const assignedSets = products
+    .filter((p) => p.setCategory && p.members.length)
+    .map(
+      (p) =>
+        combos.find((item) => item.id === p.id) ??
+        setListing(products, p, date, days),
+    )
+    .filter(Boolean);
   const groups = [
     ...types.map(({ id, label, type }) => ({
       id,
@@ -59,17 +68,32 @@ export function shoppingGroups(
     {
       id: 'combos',
       label: 'Combo sets',
-      items: comboListings(products, date, days),
+      items: combos,
     },
   ].filter((group) => group.items.length);
   const covered = new Set(
-    groups.flatMap((group) => group.items.map((item) => item.id)),
+    groups.flatMap((group) =>
+      group.items
+        .filter((item) => !item.completeSet || !item.setCategory)
+        .map((item) => item.id),
+    ),
   );
   for (const { id, label } of categories) {
-    const items = products.filter((p) => p.category === id);
+    const sets = assignedSets.filter((p) => p.setCategory === id);
+    const items = [
+      ...sets,
+      ...products.filter(
+        (p) =>
+          (p.category === id || (id === 'bridal' && p.alsoBridal)) &&
+          !sets.some((set) => set.id === p.id),
+      ),
+    ];
     if (
       items.length &&
-      (id.startsWith('cat-') || items.some((p) => !covered.has(p.id)))
+      (id === 'bridal' ||
+        sets.length ||
+        id.startsWith('cat-') ||
+        items.some((p) => !covered.has(p.id)))
     )
       groups.push({ id, label, items });
   }
@@ -90,18 +114,26 @@ export function formatShortDate(isoDate) {
   if (!isoDate) return '';
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
-  return dt.toLocaleDateString('en-DK', { day: 'numeric', month: 'short' });
+  return dt.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 }
 
-export const today = () =>
-  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Copenhagen' }).format(
-    new Date(),
-  );
-export const formatDKK = (n) =>
-  new Intl.NumberFormat('da-DK', {
+export const zones = {
+  'America/New_York': 'Eastern',
+  'America/Chicago': 'Central',
+  'America/Denver': 'Mountain',
+  'America/Phoenix': 'Arizona',
+  'America/Los_Angeles': 'Pacific',
+  'America/Anchorage': 'Alaska',
+  'Pacific/Honolulu': 'Hawaii',
+  'Europe/Copenhagen': 'Copenhagen',
+};
+export const today = (timeZone = 'America/New_York') =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date());
+export const formatMoney = (n, currency = 'DKK') =>
+  new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'da-DK', {
     style: 'currency',
-    currency: 'DKK',
-    currencyDisplay: 'code',
+    currency,
+    currencyDisplay: currency === 'USD' ? 'symbol' : 'code',
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(n);
@@ -123,7 +155,7 @@ export function available(p, mode, date, days) {
       (r) =>
         r.sale ||
         (mode === 'buy'
-          ? r.end >= today()
+          ? r.end >= today(p.timeZone)
           : win && r.start <= win.returnDate && r.end >= win.arriveDate),
     )
   );
@@ -155,6 +187,7 @@ export function quote(products, id, set, mode, date, days) {
     mode,
     date: mode === 'buy' ? '' : date,
     days: mode === 'buy' ? 1 : days,
+    currency: product.currency ?? 'DKK',
     ids: pieces.map((p) => p.id),
     names: pieces.map((p) => p.name),
     fee,
@@ -178,26 +211,17 @@ export function photoSources(url) {
 }
 export function setPhoto(piece) {
   return (
-    piece.photos.find((url) => url === '/images/studio-231650310.webp') ||
-    piece.photos.find((url) => url === '/images/closet-231650310.webp') ||
+    piece.setPhotos?.[0] ||
     piece.photos.find((url) =>
       /^\/images\/studio-(14|24|28)\.webp$/.test(url),
     ) ||
     piece.image
   );
 }
-// For a set, keep its matching portrait beside its cover and avoid showing
-// the individual styling shot as the full set (and vice versa).
 export function galleryPhotos(piece, set) {
+  if (set && piece.setPhotos?.length) return piece.setPhotos;
   const cover = set ? setPhoto(piece) : piece.image;
-  const photos = piece.photos;
-  const setPortrait = '/images/worn-231650310.webp';
-  if (piece.id !== 'ac-replica-choker')
-    return [cover, ...photos.filter((url) => url !== cover)];
-  const other = set ? '/images/worn-232235182.webp' : setPortrait;
-  const ordered =
-    set && photos.includes(setPortrait) ? [cover, setPortrait] : [cover];
-  return [...new Set([...ordered, ...photos.filter((url) => url !== other)])];
+  return [cover, ...piece.photos.filter((url) => url !== cover)];
 }
 
 export function setName(piece) {
@@ -207,31 +231,35 @@ export function setName(piece) {
     return piece.name.replace(/ (Short|Long) Haram$/, ' Combo');
   return piece.name.endsWith(' Set') ? piece.name : piece.name + ' Set';
 }
+function setListing(products, p, date, days) {
+  const rent = quote(products, p.id, true, 'rent', date, days);
+  if (!rent) return null;
+  const buy = quote(products, p.id, true, 'buy', date, days);
+  return {
+    ...p,
+    name: setName(p),
+    category: p.setCategory || p.category,
+    image: setPhoto(p),
+    completeSet: true,
+    subcategory: 'Combo set',
+    setOpen: rent.open,
+    rates: { [days]: rent.fee },
+    sale: buy.fee,
+  };
+}
+
 // Group reciprocal short/long listings by the stock IDs used at checkout.
 export function comboListings(products, date, days) {
   const seen = new Set();
   return products.flatMap((p) => {
     if (buyOnly(p)) return [];
     if (!p.members.length) return /combo/i.test(p.subcategory) ? [p] : [];
-    const rent = quote(products, p.id, true, 'rent', date, days);
-    if (!rent) return [];
-    const key = [...rent.ids].sort().join('|');
+    const key = [p.id, ...p.members].sort().join('|');
     if (seen.has(key)) return [];
+    const set = setListing(products, p, date, days);
+    if (!set) return [];
     seen.add(key);
-    const buy = quote(products, p.id, true, 'buy', date, days);
-    const name = setName(p);
-    return [
-      {
-        ...p,
-        name,
-        image: setPhoto(p),
-        completeSet: true,
-        subcategory: 'Combo set',
-        setOpen: rent.open,
-        rates: { [days]: rent.fee },
-        sale: buy.fee,
-      },
-    ];
+    return [set];
   });
 }
 export function whatsapp(number, message) {

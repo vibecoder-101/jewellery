@@ -119,7 +119,7 @@ export function installShop(server, preview = false) {
         return send('Product unavailable', 'text/plain');
       }
       const title =
-        piece.name + ' | Indian jewellery in Denmark | Aabharana Closet';
+        piece.name + ' | Indian jewellery in the USA | Aabharana Closet';
       let html = readFileSync(
         preview ? 'dist/index.html' : 'index.html',
         'utf8',
@@ -133,7 +133,7 @@ export function installShop(server, preview = false) {
         description: piece.story,
         offers: {
           '@type': 'Offer',
-          priceCurrency: 'DKK',
+          priceCurrency: settings.currency,
           price: piece.sale,
           url: base + path,
           availability:

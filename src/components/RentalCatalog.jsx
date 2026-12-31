@@ -14,7 +14,7 @@ import {
 import {
   buyOnly,
   available,
-  formatDKK,
+  formatMoney,
   formatShortDate,
   productPath,
 } from '../data/catalog';
@@ -94,7 +94,8 @@ export default function RentalCatalog({
         </h1>
         {settings.demo && (
           <p className="demo-note">
-            <Info size={15} /> Sample DKK prices &middot; Test orders only
+            <Info size={15} /> Sample {settings.currency} prices &middot; Test
+            orders only
           </p>
         )}
       </div>
@@ -231,8 +232,10 @@ export default function RentalCatalog({
           {items.map((piece, i) => {
             const saved = wishlist.includes(piece.id);
             const saleOnly = buyOnly(piece);
-            const rent = saleOnly ? null : formatDKK(piece.rates[rentalTier]);
-            const buy = formatDKK(piece.sale);
+            const rent = saleOnly
+              ? null
+              : formatMoney(piece.rates[rentalTier], settings.currency);
+            const buy = formatMoney(piece.sale, settings.currency);
             const reserved = !(
               piece.setOpen ??
               available(piece, saleOnly ? 'buy' : 'rent', eventDate, rentalTier)
@@ -263,7 +266,11 @@ export default function RentalCatalog({
                       </strong>
                     ) : (
                       <>
-                        {piece.craft}
+                        {piece.completeSet && piece.setCategory
+                          ? settings.categories.find(
+                              (c) => c.id === piece.setCategory,
+                            )?.label
+                          : piece.craft}
                         {piece.members.length > 0 && !piece.completeSet && (
                           <span> &middot; Set available</span>
                         )}

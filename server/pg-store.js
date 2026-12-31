@@ -1,10 +1,7 @@
+import { stockActions, changeStock } from './management.js';
 import { Pool } from 'pg';
 import { attachDatabasePool } from '@vercel/functions';
-import {
-  catalogueUpdate,
-  catalogueVersion,
-  studioUpdates,
-} from './inventory.js';
+import { catalogueMigration, catalogueVersion } from './inventory.js';
 import { cartKey, checkoutCart } from './accounts.js';
 import { acceptNotification } from './webhook.js';
 import {
@@ -15,7 +12,7 @@ import {
   prepareCheckout,
   receipt,
   updateOrder,
-  validateProductPayload,
+  saveProduct,
   validateSettingsPayload,
 } from './logic.js';
 
@@ -129,7 +126,8 @@ async function ensureSchemaAndSeed() {
 
         ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS payments JSONB NOT NULL DEFAULT '[]'::jsonb,
           ADD COLUMN IF NOT EXISTS request_id TEXT,
-          ADD COLUMN IF NOT EXISTS fingerprint TEXT;
+          ADD COLUMN IF NOT EXISTS fingerprint TEXT,
+          ADD COLUMN IF NOT EXISTS payment_preference TEXT, ADD COLUMN IF NOT EXISTS fulfillment JSONB;
         CREATE UNIQUE INDEX IF NOT EXISTS shop_checkout_idx ON shop_orders (demo,request_id) WHERE request_id IS NOT NULL;
         ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS owner_id TEXT,
           ADD COLUMN IF NOT EXISTS pending_events JSONB NOT NULL DEFAULT '[]'::jsonb;
@@ -167,29 +165,20 @@ async function ensureSchemaAndSeed() {
         const products = (
           await client.query('SELECT data FROM shop_products')
         ).rows.map((r) => r.data);
-        const imported = await client.query(
-          "SELECT id FROM closet_migrations WHERE id IN ('client-catalogue-v2','client-catalogue-v3')",
-        );
-        if (imported.rowCount) {
-          const hasStudioCovers = imported.rows.some(
-            (row) => row.id === 'client-catalogue-v3',
-          );
-          for (const p of studioUpdates(products, hasStudioCovers)) {
-            await client.query(
-              'UPDATE shop_products SET data=$1::jsonb WHERE id=$2',
-              [JSON.stringify(p), p.id],
-            );
-          }
-          return;
-        }
         const previous = await client.query(
-          "SELECT 1 FROM closet_migrations WHERE id='client-catalogue-v1'",
+          "SELECT id FROM closet_migrations WHERE id IN ('client-catalogue-v1','client-catalogue-v2','client-catalogue-v3','client-catalogue-v4') ORDER BY id DESC LIMIT 1",
         );
-        const { updated, retired, added } = catalogueUpdate(
+        const version = Number(previous.rows[0]?.id.slice(-1) ?? 0);
+        const { updated, retired, added, changed } = catalogueMigration(
           settings,
           products,
-          previous.rowCount > 0,
+          version,
         );
+        for (const p of changed)
+          await client.query(
+            'UPDATE shop_products SET data=$1::jsonb WHERE id=$2',
+            [JSON.stringify(p), p.id],
+          );
         await client.query(
           "INSERT INTO shop_settings(id,data) VALUES ('shop',$1::jsonb) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
           [JSON.stringify(updated)],
@@ -232,7 +221,7 @@ async function readAll(client, admin = true) {
     "SELECT data FROM shop_products WHERE NOT (data ? 'retired') ORDER BY position ASC, created_at ASC",
   );
   const ordersRes = await client.query(
-    `SELECT demo,status,items${admin ? ', id, customer, contact, created_at, request_id, fingerprint, payments, owner_id, pending_events' : ''}
+    `SELECT demo,status,items${admin ? ', id, customer, contact, fulfillment, payment_preference, created_at, request_id, fingerprint, payments, owner_id, pending_events' : ''}
      FROM shop_orders WHERE demo = $1 ${admin ? '' : "AND status <> 'cancelled'"}
      ORDER BY created_at DESC`,
     [settingsRes.rows[0]?.data.demo ?? true],
@@ -245,6 +234,8 @@ async function readAll(client, admin = true) {
     status: r.status,
     customer: r.customer,
     contact: r.contact,
+    fulfillment: r.fulfillment,
+    paymentPreference: r.payment_preference,
     items: r.items,
     requestId: r.request_id,
     fingerprint: r.fingerprint,
@@ -284,7 +275,7 @@ export const accountStore = {
   snapshot: pgSnapshot,
   async history(id, demo) {
     const result = await getPool().query(
-      'SELECT id,created_at AS created,status,items,payments FROM shop_orders WHERE owner_id=$1 AND demo=$2 ORDER BY created_at DESC',
+      'SELECT id,created_at AS created,status,items,payments,fulfillment FROM shop_orders WHERE owner_id=$1 AND demo=$2 ORDER BY created_at DESC',
       [id, demo],
     );
     return result.rows;
@@ -351,8 +342,8 @@ export async function pgCreateOrder(body, owner = null) {
       );
     }
     await client.query(
-      `INSERT INTO shop_orders (id, demo, status, customer, contact, items, created_at, request_id, fingerprint,owner_id)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz,$8,$9,$10)`,
+      `INSERT INTO shop_orders (id, demo, status, customer, contact, items, created_at, request_id, fingerprint,owner_id,payment_preference)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz,$8,$9,$10,$11)`,
       [
         order.id,
         order.demo,
@@ -364,6 +355,7 @@ export async function pgCreateOrder(body, owner = null) {
         order.requestId,
         order.fingerprint,
         owner,
+        order.paymentPreference,
       ],
     );
     return receipt(order);
@@ -376,25 +368,33 @@ export async function pgManage(action, body) {
     const { settings, products, orders } = await readAll(client);
     const current = buildSnapshot(settings, products, orders, true);
 
-    if (action === 'status' || action === 'payment') {
+    if (['status', 'payment', 'fulfillment'].includes(action)) {
       const order = updateOrder(current.orders, action, body);
       await client.query(
         `UPDATE shop_orders
-         SET status = $2, payments=$3::jsonb, pending_events=$4::jsonb,updated_at = now()
+         SET status = $2, payments=$3::jsonb, pending_events=$4::jsonb,fulfillment=$5::jsonb,updated_at = now()
          WHERE id = $1`,
         [
           order.id,
           order.status,
           JSON.stringify(order.payments || []),
           JSON.stringify(order.pendingEvents || []),
+          JSON.stringify(order.fulfillment ?? null),
         ],
       );
-    } else if (action === 'product') {
-      const product = validateProductPayload(
-        body,
-        current.products,
-        current.settings.categories,
+    } else if (stockActions.includes(action)) {
+      const result = changeStock(action, body, products, current);
+      await client.query(
+        "UPDATE shop_products p SET data = changes.item, active=(changes.item->>'active')::boolean, updated_at=now() FROM jsonb_array_elements($1::jsonb) AS changes(item) WHERE p.id=changes.item->>'id'",
+        [JSON.stringify(result.changes)],
       );
+      if (result.settings)
+        await client.query(
+          "UPDATE shop_settings SET data=$1::jsonb,updated_at=now() WHERE id='shop'",
+          [JSON.stringify(result.settings)],
+        );
+    } else if (action === 'product') {
+      const product = saveProduct(body, products, current);
       const exists = current.products.some((p) => p.id === product.id);
       if (exists) {
         await client.query(

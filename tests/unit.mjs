@@ -1,5 +1,6 @@
 import {
   catalogueUpdate,
+  catalogueMigration,
   inventory,
   studioUpdates,
 } from '../server/inventory.js';
@@ -35,18 +36,22 @@ test('scroll brings both earrings inward without clipping or crossing the neckla
   for (const { main, pair } of suites) {
     const necklace = size(bounds[main]);
     const ear = size(bounds[pair]);
-    for (const [w, h] of [[320, 240], [945, 459], [410, 144]]) {
+    for (const [w, h] of [
+      [320, 240],
+      [945, 459],
+      [410, 144],
+    ]) {
       const at = (p) => pairingLayout(w, h, necklace, ear, p);
       let last = at(0);
       for (let step = 1; step <= 100; step++) {
         const frame = at(step / 100);
         const { spread, earScale, earY, necklaceScale, necklaceY } = frame;
-        const halfEar = ear.x * earScale / 2;
+        const halfEar = (ear.x * earScale) / 2;
         assert(spread <= last.spread && earScale >= last.earScale);
         assert(spread + halfEar <= w / 2);
-        assert(Math.abs(earY) + ear.y * earScale / 2 <= h / 2);
-        assert(necklaceY + necklace.y * necklaceScale / 2 <= h / 2);
-        assert(spread - halfEar > necklace.x * necklaceScale / 2);
+        assert(Math.abs(earY) + (ear.y * earScale) / 2 <= h / 2);
+        assert(necklaceY + (necklace.y * necklaceScale) / 2 <= h / 2);
+        assert(spread - halfEar > (necklace.x * necklaceScale) / 2);
         last = frame;
       }
       assert.equal(last.necklaceScale, 0);
@@ -241,6 +246,10 @@ test('new products need a valid SKU, price tiers, category, gallery and unique s
     { members: ['b', 'b'] },
     { members: ['missing'] },
     { photos: [] },
+    { setCategory: 'missing' },
+    { setCategory: 'black-beads' },
+    { setPhotos: ['javascript:void(0)'] },
+    { setPhotos: 'bad' },
     { photos: ['javascript:void(0)'] },
     { sale: 0 },
     { rates: { 1: 20 } },
@@ -379,9 +388,80 @@ test('the bridal set reserves both necklaces and its belt together', () => {
   );
 });
 
+// Before the bridal update the individual piece and set shared one gallery.
+function previousGallery(p) {
+  if (!p.setPhotos) return p;
+  const { setPhotos, setCategory, ...old } = p;
+  assert.equal(setCategory, 'bridal');
+  return { ...old, photos: [...p.photos, ...setPhotos.slice(2), setPhotos[0]] };
+}
+
+test('Existing bridal listings migrate once without overwriting custom photos, labels or rates', () => {
+  const stock = catalogueUpdate(defaults, []).added;
+  const choker = stock.find((p) => p.id === 'ac-replica-choker');
+  const old = previousGallery(choker);
+  const portrait = '/images/worn-231650310.webp';
+  old.photos.push(portrait, '/media/new.webp');
+  old.sale = 500;
+  const settings = { categories: [{ id: 'bridal', label: 'Celebrations' }] };
+  const { updated, changed, added } = catalogueMigration(settings, [old], 4);
+  assert.equal(added.length, 0);
+  assert.equal(updated.categories[0].label, 'Bridal Jewellery');
+  assert.deepEqual(changed, [
+    {
+      ...choker,
+      sale: 500,
+      photos: [...choker.photos, '/media/new.webp'],
+      setPhotos: [...choker.setPhotos, '/media/new.webp'],
+    },
+  ]);
+  const edited = validateProductPayload(
+    { ...changed[0], setPhotos: ['/media/personal.jpg'] },
+    stock,
+  );
+  assert.deepEqual(galleryPhotos(edited, true), ['/media/personal.jpg']);
+  assert.equal(setPhoto(edited), '/media/personal.jpg');
+  assert.deepEqual(galleryPhotos(edited, false), changed[0].photos);
+  const custom = { categories: [{ id: 'bridal', label: 'Weddings' }] };
+  assert.deepEqual(catalogueMigration(custom, [edited], 4).updated, custom);
+});
+
+test('Bridal Jewellery opens the full set and preserves individual stock and availability', () => {
+  const stock = catalogueUpdate(defaults, []).added.map((p) => ({
+    ...p,
+    bookedRanges: [],
+  }));
+  const collection = () =>
+    shoppingGroups(stock, date, 3).find((g) => g.id === 'bridal');
+  const group = collection();
+  assert.equal(group.items.length, 6);
+  assert(group.items.some((p) => p.id === 'ac-victorian'));
+  const set = group.items[0];
+  assert.equal(set.name, 'Emerald Fan Bridal Set');
+  assert.equal(set.category, 'bridal');
+  assert.equal(set.completeSet, true);
+  assert.equal(set.rates[3], quote(stock, set.id, true, 'rent', date, 3).fee);
+  assert.equal(stock.find((p) => p.id === set.id).category, 'chokers');
+  const belt = stock.find((p) => p.id === 'ac-cz-belt');
+  belt.bookedRanges.push({ sale: true });
+  assert.equal(collection().items[0].setOpen, false);
+  belt.active = false;
+  assert.equal(collection().items.length, 5);
+});
+
+test('A checkout preference never marks an order paid', () => {
+  for (const paymentPreference of ['PhonePe', 'PayPal', '']) {
+    const { order } = submit({ paymentPreference });
+    assert.equal(order.paymentPreference, paymentPreference);
+    assert.deepEqual(order.payments, []);
+    assert.equal(settlement(order).action, 'received');
+  }
+  assert.throws(() => submit({ paymentPreference: 'Other' }), /preference/);
+});
+
 test('Studio covers upgrade original galleries once and preserve admin changes', () => {
   const products = catalogueUpdate(defaults, [], true).added;
-  const previous = products.map((p) => {
+  const previous = products.map(previousGallery).map((p) => {
     const photos = p.photos.filter((url) => url.startsWith('/images/closet-'));
     return { ...p, photos, image: photos[0], sale: 211, active: false };
   });
@@ -389,13 +469,13 @@ test('Studio covers upgrade original galleries once and preserve admin changes',
   assert.equal(upgraded.length, 35);
   for (const [i, p] of upgraded.entries()) {
     assert.deepEqual(p, {
-      ...previous[i],
-      image: products[i].image,
-      photos: products[i].photos,
+      ...products[i],
+      sale: 211,
+      active: false,
     });
     assert.equal(p.image, previous[i].image.replace('/closet-', '/studio-'));
     assert.deepEqual(
-      p.photos.filter((u) => u.startsWith('/images/closet-')),
+      previousGallery(p).photos.filter((u) => u.startsWith('/images/closet-')),
       previous[i].photos,
     );
   }
@@ -417,7 +497,7 @@ test('Studio covers upgrade original galleries once and preserve admin changes',
 
 test('Model photographs update only untouched studio galleries and follow the chosen bridal option', () => {
   const expected = catalogueUpdate(defaults, [], true).added;
-  const old = expected.map((p) => ({
+  const old = expected.map(previousGallery).map((p) => ({
     ...p,
     sale: 111,
     active: false,
@@ -426,7 +506,7 @@ test('Model photographs update only untouched studio galleries and follow the ch
   const updated = studioUpdates(old, true);
   assert.equal(updated.length, 35);
   for (const [index, p] of updated.entries()) {
-    assert.deepEqual(p, { ...old[index], photos: expected[index].photos });
+    assert.deepEqual(p, { ...expected[index], sale: 111, active: false });
     assert.equal(p.photos[1], p.image.replace('/studio-', '/worn-'));
   }
   const edited = {
@@ -443,14 +523,18 @@ test('Model photographs update only untouched studio galleries and follow the ch
   for (const set of [false, true]) {
     const gallery = galleryPhotos(choker, set);
     assert.equal(gallery[0], set ? setPhoto(choker) : choker.image);
-    assert.equal(gallery[1], gallery[0].replace('/studio-', '/worn-'));
+    assert.equal(
+      gallery[1],
+      set ? '/images/worn-230249527.webp' : '/images/worn-232235182.webp',
+    );
+    assert(!gallery.includes('/images/worn-231650310.webp'));
     assert.equal(
       gallery.filter((u) => u.startsWith('/images/worn-')).length,
       1,
     );
     assert.equal(
       gallery.filter((u) => u.startsWith('/images/closet-')).length,
-      6,
+      set ? 4 : 2,
     );
     assert.equal(gallery.length, new Set(gallery).size);
   }

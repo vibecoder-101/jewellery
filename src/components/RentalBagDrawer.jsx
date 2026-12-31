@@ -3,7 +3,7 @@ import { orderAmounts } from '../data/settlement';
 import { useState, useRef } from 'react';
 import { Trash2, ArrowRight } from 'lucide-react';
 import HouseDialog from './HouseDialog';
-import { request, formatDKK as money, getRentalWindow } from '../data/catalog';
+import { request, formatMoney, getRentalWindow } from '../data/catalog';
 import { useShop } from '../useShop';
 import { Terms } from './StoreInfo';
 
@@ -30,6 +30,11 @@ export default function RentalBagDrawer({
       onClose();
     }
   }
+  const money = (amount, currency = settings.currency) =>
+    formatMoney(amount, currency);
+  const currencyChanged = items.some(
+    (item) => (item.currency ?? 'DKK') !== settings.currency,
+  );
   const totals = orderAmounts(items);
   const blocked =
     busy || !customer.ready || customer.saving || items.some((i) => i.stale);
@@ -45,7 +50,7 @@ export default function RentalBagDrawer({
         termsAccepted: e.currentTarget.elements.terms.checked,
         ...Object.fromEntries(new FormData(e.currentTarget)),
         items: items.map(
-          ({ id, set, mode, date, days, ids, fee, deposit }) => ({
+          ({ id, set, mode, date, days, ids, fee, deposit, currency }) => ({
             id,
             set,
             mode,
@@ -54,6 +59,7 @@ export default function RentalBagDrawer({
             ids,
             fee,
             deposit,
+            currency,
           }),
         ),
       };
@@ -93,7 +99,10 @@ export default function RentalBagDrawer({
         <>
           <h2>Order received</h2>
           <p className="note">Reference {receipt.id}</p>
-          <p>Order total {money(receipt.total / 100)}</p>
+          <p>Order total {money(receipt.total / 100, receipt.currency)}</p>
+          {receipt.paymentPreference && (
+            <p>Payment preference · {receipt.paymentPreference}</p>
+          )}
           <p className="note">
             {settings.demo
               ? 'Test order saved.'
@@ -173,11 +182,14 @@ export default function RentalBagDrawer({
                                   }
                                 </small>
                                 <small>
-                                  Refundable deposit {money(item.deposit)}
+                                  Refundable deposit{' '}
+                                  {money(item.deposit, item.currency ?? 'DKK')}
                                 </small>
                               </>
                             )}
-                            <strong>{money(item.fee)}</strong>
+                            <strong>
+                              {money(item.fee, item.currency ?? 'DKK')}
+                            </strong>
                           </div>
                           <button
                             disabled={busy}
@@ -203,20 +215,27 @@ export default function RentalBagDrawer({
                     </div>
                     <aside className="cart-summary">
                       {page && <h2>Order summary</h2>}
-                      <div className="sums">
-                        <div className="sum-line">
-                          Items <span>{money(totals.fees / 100)}</span>
-                        </div>
-                        {totals.deposit / 100 > 0 && (
+                      {currencyChanged ? (
+                        <p role="alert">
+                          Store currency changed. Remove the old selections and
+                          add them again to review current prices.
+                        </p>
+                      ) : (
+                        <div className="sums">
                           <div className="sum-line">
-                            Refundable deposits{' '}
-                            <span>{money(totals.deposit / 100)}</span>
+                            Items <span>{money(totals.fees / 100)}</span>
                           </div>
-                        )}
-                        <div className="sum-line total">
-                          Total <span>{money(totals.total / 100)}</span>
+                          {totals.deposit / 100 > 0 && (
+                            <div className="sum-line">
+                              Refundable deposits{' '}
+                              <span>{money(totals.deposit / 100)}</span>
+                            </div>
+                          )}
+                          <div className="sum-line total">
+                            Total <span>{money(totals.total / 100)}</span>
+                          </div>
                         </div>
-                      </div>
+                      )}
                       <form onSubmit={submit}>
                         <label>
                           Your name
@@ -239,6 +258,17 @@ export default function RentalBagDrawer({
                             }
                           />
                         </label>
+                        {settings.paymentMethods.length > 0 && (
+                          <label>
+                            Preferred payment method (optional)
+                            <select name="paymentPreference">
+                              <option value="">Arrange with the shop</option>
+                              {settings.paymentMethods.map((m) => (
+                                <option key={m}>{m}</option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
                         <Terms />
                         <label>
                           <input type="checkbox" name="terms" required /> I
