@@ -1,3 +1,9 @@
+import {
+  adminEmail,
+  checkAdminSession,
+  loginUI,
+  checkBrowserSession,
+} from './tests/admin-session.mjs';
 import { checkOperations } from './tests/operations.mjs';
 import { checkCustomers } from './tests/customer.mjs';
 import { checkPayments } from './tests/payments.mjs';
@@ -10,6 +16,7 @@ import assert from 'node:assert/strict';
 import { quote, today, addDays, formatMoney } from './src/data/catalog.js';
 const dir = fs.mkdtempSync(join(tmpdir(), 'closet-qa-'));
 delete process.env.CLOSET_ADMIN_KEY;
+process.env.CLOSET_ADMIN_EMAIL = adminEmail;
 process.env.CLOSET_DATA = dir;
 const server = await preview({
   preview: { port: 4192, host: '127.0.0.1', strictPort: true },
@@ -22,12 +29,13 @@ const b = await chromium.launch({
 });
 let errors = [];
 try {
+  const cookie = await checkAdminSession(base, key);
   const api = async (path, body, admin = false) =>
     fetch(base + '/api/' + path, {
       method: body ? 'POST' : 'GET',
       headers: {
         'content-type': 'application/json',
-        ...(admin ? { authorization: 'Bearer ' + key } : {}),
+        ...(admin ? { cookie } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -373,10 +381,16 @@ try {
     p.setDefaultTimeout(20000);
     return p;
   }
+  const sessionContext = await b.newContext({
+    viewport: { width: 1280, height: 800 },
+  });
+  const sessionPage = await sessionContext.newPage();
+  sessionPage.setDefaultTimeout(10000);
+  await checkBrowserSession(sessionPage, base, key);
+  await sessionContext.close();
   const a = await page(1280, 800);
   await a.goto(base + '/admin');
-  await a.fill('input[type=password]', key);
-  await a.click('button:has-text("Sign in")');
+  await loginUI(a, key);
   await a.click('.adm-nav-item:has-text("Products")');
   await a.waitForSelector('.suggest');
   await a.selectOption('[aria-label="Filter by category"]', 'bridal');
@@ -452,9 +466,7 @@ try {
   await a.keyboard.press('Escape');
   await a.waitForSelector('button:has-text("Test jewels")');
   await a.reload();
-  await a.fill('input[type=password]', key);
-  await a.click('button:has-text("Sign in")');
-  await a.click('.adm-nav-item:has-text("Products")');
+  await a.waitForSelector('.adm-topbar h1:has-text("Products")');
   await a.waitForSelector('button:has-text("Test jewels")');
   console.log('Admin upload and save passed');
   await a.click('.adm-nav-item:has-text("Shop details")');
@@ -844,8 +856,7 @@ try {
   }
   const admin = await page(1280, 800);
   await admin.goto(base + '/admin');
-  await admin.fill('input[type=password]', key);
-  await admin.click('button:has-text("Sign in")');
+  await loginUI(admin, key);
   await admin.click('button:has-text("Bookings & sales")');
   await admin.fill('input[aria-label="Search orders"]', 'Sample customer');
   await admin.waitForSelector('.adm-order:has-text("Sample customer")');
@@ -870,7 +881,7 @@ try {
   console.log(
     'Admin rental, confirmation, receipt, return and deposit history passed',
   );
-  await checkCustomers(base, key, b);
+  await checkCustomers(base, key, b, cookie);
   await checkOperations(api, base, key, b);
   assert.deepEqual(errors, []);
 } finally {

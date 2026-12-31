@@ -2059,3 +2059,33 @@
     padding: 9px 11px;
   }
 }
+
+.adm-restoring {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #fbf9f5;
+  color: #561321;
+  font: 24px var(--font-serif);
+}
+.adm-remember {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  cursor: pointer;
+  font-size: 13px;
+  color: #4d403c;
+}
+.adm-remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: #561321;
+}
+.adm-login-card .adm-input-wrap input {
+  font-size: 16px;
+}
+.adm-login-card .adm-btn-primary {
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: normal;
+}

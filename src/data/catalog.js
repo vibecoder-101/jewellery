@@ -282,16 +282,35 @@ export function comboListings(products, date, days) {
 export function whatsapp(number, message) {
   return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
 }
-export async function request(path, data, key) {
+async function readResponse(response) {
+  const result = await response.json();
+  if (!response.ok)
+    throw Object.assign(new Error(result.error || 'Request failed.'), {
+      status: response.status,
+    });
+  return result;
+}
+
+export async function readSnapshot(path, tag) {
+  const response = await fetch('/api/' + path, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: tag ? { 'If-None-Match': tag } : {},
+  });
+  if (response.status === 304) return null;
+  return {
+    tag: response.headers.get('etag'),
+    data: await readResponse(response),
+  };
+}
+
+export async function request(path, data) {
   const response = await fetch('/api/' + path, {
     method: data ? 'POST' : 'GET',
-    headers: {
-      ...(data ? { 'Content-Type': 'application/json' } : {}),
-      ...(key ? { Authorization: 'Bearer ' + key } : {}),
-    },
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: data ? { 'Content-Type': 'application/json' } : {},
     body: data ? JSON.stringify(data) : undefined,
   });
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error);
-  return result;
+  return readResponse(response);
 }

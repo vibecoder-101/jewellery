@@ -1,18 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { request } from './data/catalog';
+import { readSnapshot } from './data/catalog';
 import { Context } from './useShop';
 export default function Shop({ children }) {
   const [data, setData] = useState(null);
   const [offline, setOffline] = useState(false);
   const latest = useRef(0);
+  const tag = useRef(null);
   const refresh = useCallback(async () => {
     const version = ++latest.current;
     try {
-      const shop = await request('shop');
+      const result = await readSnapshot('shop', tag.current);
       if (version === latest.current) {
-        setData((old) =>
-          JSON.stringify(old) === JSON.stringify(shop) ? old : shop,
-        );
+        if (result) {
+          tag.current = result.tag;
+          setData(result.data);
+        }
         setOffline(false);
       }
     } catch {

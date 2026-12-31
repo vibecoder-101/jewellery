@@ -1,3 +1,4 @@
+import { handleAdmin, sendSnapshot } from '../server/admin-session.js';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +9,6 @@ import {
   ensure,
   detectImageExt,
   imageTypes,
-  isValidAdminKey,
   escapeHtml,
 } from '../server/logic.js';
 import {
@@ -98,25 +98,20 @@ export default async function handler(req, res) {
     }
 
     if (path.startsWith('/api/')) {
-      const admin = path.startsWith('/api/admin');
+      const admin = path === '/api/admin' || path.startsWith('/api/admin/');
       if (admin) {
-        const expectedKey = process.env.CLOSET_ADMIN_KEY || '';
-        ensure(expectedKey, 'Admin access is not configured.', 503);
-        ensure(
-          isValidAdminKey(req.headers.authorization, expectedKey),
-          'Invalid admin key.',
-          401,
+        const result = await handleAdmin(
+          req,
+          res,
+          path,
+          accountStore,
+          process.env.CLOSET_ADMIN_KEY,
+          readBody,
         );
+        if (result) return send(result);
       }
-
-      if (
-        req.method === 'GET' &&
-        (path === '/api/shop' || path === '/api/admin')
-      ) {
-        const data = await pgSnapshot(admin);
-        return send(data);
-      }
-
+      if (req.method === 'GET' && ['/api/shop', '/api/admin'].includes(path))
+        return sendSnapshot(req, res, await pgSnapshot(admin), admin);
       if (path === '/api/account' && req.method === 'GET')
         return send(await account(req, res, 'me', null, accountStore));
       ensure(req.method === 'POST', 'Method not allowed.', 405);

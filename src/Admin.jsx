@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import AdminLogin from './admin/AdminLogin';
 import {
   LayoutDashboard,
   Gem,
@@ -13,16 +14,13 @@ import {
   AlertCircle,
   Menu,
   X,
-  Eye,
-  EyeOff,
-  ShieldCheck,
   CalendarDays,
   Wallet,
   Users,
   Tags,
 } from 'lucide-react';
 import { dayLabel } from './admin/operations';
-import { request, zones, today } from './data/catalog';
+import { request, readSnapshot, zones, today } from './data/catalog';
 import { settlement } from './data/settlement';
 import Overview from './admin/Overview';
 import Products from './admin/Products';
@@ -71,13 +69,134 @@ const navigation = [
   ],
 ];
 
+const viewKey = 'closet.admin.view';
+function rememberView(view) {
+  try {
+    if (view) sessionStorage.setItem(viewKey, JSON.stringify(view));
+    else sessionStorage.removeItem(viewKey);
+  } catch {
+    /* The session still works if optional browser storage is disabled. */
+  }
+}
+function savedView(settings) {
+  try {
+    const view = JSON.parse(sessionStorage.getItem(viewKey));
+    if (
+      view &&
+      navigation.some(([, entries]) =>
+        entries.some(([name]) => name === view.tab),
+      )
+    )
+      return {
+        tab: view.tab,
+        category: settings.categories.some((c) => c.id === view.category)
+          ? view.category
+          : 'all',
+      };
+  } catch {
+    /* Fall back to the overview. */
+  }
+  return { tab: 'Overview', category: 'all' };
+}
 export default function Admin() {
-  const [key, setKey] = useState('');
-  const [showKey, setShowKey] = useState(false);
-  const [store, load] = useState(null);
-  const [tab, select] = useState('Overview');
+  const [session, setSession] = useState();
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const channel = useRef(null);
+  const endSession = useCallback((message = '') => {
+    rememberView(null);
+    setSession(null);
+    setMessage(message);
+  }, []);
+  const expire = useCallback(
+    () => endSession('Your session ended. Sign in again.'),
+    [endSession],
+  );
+  useEffect(() => {
+    let active = true;
+    if ('BroadcastChannel' in window) {
+      channel.current = new BroadcastChannel('closet.admin');
+      channel.current.onmessage = (e) => {
+        if (e.data === 'logout') endSession();
+      };
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const result = await request('admin/session');
+        if (active) {
+          if (result.store) setSession(result);
+          else endSession();
+        }
+      } catch {
+        if (active)
+          endSession(
+            'Unable to restore your session. Refresh or sign in again.',
+          );
+      }
+    }, 0);
+    const restore = (e) => {
+      if (e.persisted) location.reload();
+    };
+    window.addEventListener('pageshow', restore);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      channel.current?.close();
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [endSession]);
+  useEffect(() => {
+    if (!session) return;
+    const timer = setTimeout(expire, Math.max(0, session.expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [session, expire]);
+  async function login(e) {
+    e.preventDefault();
+    if (busy) return;
+    const data = new FormData(e.currentTarget);
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await request('admin/login', {
+        email: data.get('email'),
+        password: data.get('password'),
+        remember: data.has('remember'),
+      });
+      rememberView(null);
+      setSession(result);
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function logout() {
+    await request('admin/logout', {});
+    channel.current?.postMessage('logout');
+    endSession();
+  }
+  if (session === undefined)
+    return (
+      <main className="adm-restoring" role="status">
+        Opening shop management…
+      </main>
+    );
+  if (!session) return <AdminLogin {...{ login, busy, message }} />;
+  return (
+    <Workspace initialStore={session.store} logout={logout} expire={expire} />
+  );
+}
+
+function Workspace({ initialStore, logout, expire }) {
+  const [store, load] = useState(initialStore);
+  const tag = useRef(null);
+  const [view] = useState(() => savedView(initialStore.settings));
+  const [tab, select] = useState(view.tab);
   const [initial, start] = useState({});
-  const [category, setCategory] = useState('all');
+  const [category, setCategory] = useState(view.category);
+  useEffect(() => {
+    rememberView({ tab, category });
+  }, [tab, category]);
   const dirty = useRef(false);
   const [revision, reset] = useState(0);
   const [draft, setDraft] = useState(null);
@@ -133,10 +252,18 @@ export default function Admin() {
       if (!active) return;
       try {
         if (!document.hidden) {
-          const updated = await request('admin', null, key.trim());
-          if (active) load(updated);
+          const updated = await readSnapshot('admin', tag.current);
+          if (active && updated) {
+            tag.current = updated.tag;
+            load(updated.data);
+          }
         }
-      } catch {
+      } catch (err) {
+        if (active && err.status === 401) {
+          active = false;
+          expire();
+          return;
+        }
         if (active) {
           notify('Could not refresh orders. Check your connection.');
           setIsError(true);
@@ -149,7 +276,7 @@ export default function Admin() {
       clearTimeout(timer);
       active = false;
     };
-  }, [store, busy, draft, tab, key]);
+  }, [store, busy, draft, tab, expire]);
 
   function setStatus(text, error = false) {
     notify(text);
@@ -160,17 +287,15 @@ export default function Admin() {
     wait(true);
     setStatus('');
     try {
-      const result = await request(
-        action ? 'admin/' + action : 'admin',
-        body,
-        key.trim(),
-      );
+      const result = await request(action ? 'admin/' + action : 'admin', body);
+      tag.current = null;
       load(result);
       edit(null);
       setStatus(action ? 'Saved changes successfully.' : '');
       return result;
     } catch (e) {
-      setStatus(e.message || 'Request failed.', true);
+      if (e.status === 401) expire();
+      else setStatus(e.message || 'Request failed.', true);
     } finally {
       wait(false);
     }
@@ -195,9 +320,13 @@ export default function Admin() {
       for (const file of files) {
         const response = await fetch('/api/admin/photo', {
           method: 'POST',
-          headers: { Authorization: 'Bearer ' + key.trim() },
+          credentials: 'same-origin',
           body: file,
         });
+        if (response.status === 401) {
+          expire();
+          return;
+        }
         const text = await response.text();
         let result = {};
         try {
@@ -371,85 +500,6 @@ export default function Admin() {
     }
   }
 
-  if (!store) {
-    return (
-      <div className="adm-login">
-        <aside className="adm-login-brand">
-          <div className="adm-brand-lockup">
-            <span className="adm-brand-kicker">Aabharana Closet</span>
-            <img
-              src="/brand/aabharana-closet.png"
-              className="adm-login-logo"
-              alt="Aabharana Closet"
-            />
-          </div>
-          <div className="adm-login-hero">
-            <h1>Jewellery studio</h1>
-            <p>Manage your collections, bookings and returns.</p>
-          </div>
-          <div className="adm-login-foot">
-            <ShieldCheck size={15} />
-            <span>Protected Admin Access</span>
-          </div>
-        </aside>
-
-        <main className="adm-login-panel">
-          <div className="adm-login-card">
-            <a href="/" className="label">
-              Aabharana Closet · View shop{' '}
-              <ExternalLink size={14} className="inline-block align-middle" />
-            </a>
-            <h2>Shop management</h2>
-            <p>Enter your private admin key to open the dashboard.</p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                run();
-              }}
-              style={{ display: 'grid', gap: 16 }}
-            >
-              <label className="adm-field">
-                Admin key
-                <div className="adm-input-wrap">
-                  <input
-                    required
-                    autoComplete="current-password"
-                    type={showKey ? 'text' : 'password'}
-                    placeholder="Enter admin key"
-                    value={key}
-                    onChange={(e) => setKey(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="adm-eye"
-                    aria-label={showKey ? 'Hide key' : 'Show key'}
-                    onClick={() => setShowKey((v) => !v)}
-                  >
-                    {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </label>
-
-              {message && (
-                <div role="status" className="adm-toast is-error">
-                  <span>{message}</span>
-                </div>
-              )}
-
-              <button
-                className="adm-btn adm-btn-primary"
-                disabled={busy}
-                style={{ padding: '13px 18px' }}
-              >
-                {busy ? 'Signing in…' : 'Sign in'}
-              </button>
-            </form>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
   const { settings, products, orders } = store;
   const counts = {
     Products: products.length,
@@ -547,14 +597,17 @@ export default function Admin() {
           <button
             className="adm-nav-item"
             disabled={busy}
-            onClick={() => {
-              if (leave()) {
-                load(null);
-                setKey('');
-                setShowKey(false);
-                select('Overview');
-                start({});
-                setCategory('all');
+            onClick={async () => {
+              if (!leave()) return;
+              wait(true);
+              try {
+                await logout();
+              } catch {
+                setStatus(
+                  'Sign out failed. Check your connection and try again.',
+                  true,
+                );
+                wait(false);
               }
             }}
           >

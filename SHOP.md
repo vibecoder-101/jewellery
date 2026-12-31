@@ -1,6 +1,10 @@
 # Aabharana Closet
 
-Open [the shop](http://localhost:5180/) or [the dashboard](http://localhost:5180/admin). The local sign-in key is in `%USERPROFILE%\.aabharana-closet\admin-key.txt`. Keep it private.
+Open [the shop](http://localhost:5180/) or [the dashboard](http://localhost:5180/admin). Sign in with your admin email and password. The default sign-in ID is `admin@aabharanacloset.com`. This is separate from the public business contact and customer accounts. No mailbox is created. Use `CLOSET_ADMIN_EMAIL` to override it. The password comes from `CLOSET_ADMIN_KEY` or, for local development, `%USERPROFILE%\.aabharana-closet\admin-key.txt`. Keep it private.
+
+Refreshing restores your admin section and product category. The default session lasts up to 12 hours in the browser session. On a trusted device, **Keep me signed in for 7 days** lets you return after closing the browser. Sign out before leaving a shared device. Changing either credential invalidates earlier sessions after the new configuration takes effect. Older admin tabs using the previous key-only login need a refresh and one new sign-in.
+
+Admin requests use the separate HttpOnly admin cookie, scoped to `/api/admin`. POST JSON containing `email`, `password` and an optional boolean `remember` to `/api/admin/login`. GET `/api/admin/session` restores the signed-in view. POST `{}` to `/api/admin/logout` to revoke the session. Password-only bearer requests are no longer supported. The browser revalidates catalogue and admin snapshots using ETags. Admin responses remain marked `no-store`.
 
 ## Daily work
 
@@ -89,7 +93,8 @@ The site supports two deployment modes:
 - **Vercel (recommended for serverless production):** `vercel.json` routes `/api/*`, `/product/*`, `/sitemap.xml`, and `/robots.txt` to the Node.js Function in `api/index.js`, backed by **Postgres** (`server/pg-store.js`) with transaction-scoped advisory locks and **Vercel Blob** for uploaded photos. Required Vercel Environment Variables:
   - `DATABASE_URL` (auto-set when connecting Neon / Supabase / Prisma Postgres from the Vercel Marketplace; `DATABASE_URL_POOLED` is preferred automatically when present)
   - `BLOB_READ_WRITE_TOKEN` (auto-set when connecting a public Vercel Blob store for `/admin` photo uploads)
-  - `CLOSET_ADMIN_KEY` (private random secret used to sign in at `/admin`)
+  - `CLOSET_ADMIN_KEY` (private admin password, stored as a Vercel secret)
+  - `CLOSET_ADMIN_EMAIL` (optional sign-in ID override)
   - `CLOSET_URL` (optional public origin, e.g. `https://jewellery-nu-three.vercel.app`, for canonical URLs and sitemap)
   Schema tables (`shop_settings`, `shop_products`, `shop_orders`) and initial sample catalogue auto-seed on the first request. Serverless photo uploads are capped at 4.2 MB (Vercel's 4.5 MB request body limit).
 - **Persistent Node host (self-hosted):** Host the API and product routes in `server/api.js` alongside the build over HTTPS, set `CLOSET_URL`, set a private `CLOSET_ADMIN_KEY`, and back up `CLOSET_DATA` (SQLite database and uploaded photos). The default data directory is the same folder as the local sign-in key.

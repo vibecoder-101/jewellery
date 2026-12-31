@@ -1,7 +1,7 @@
 import { suites } from '../src/components/pairings.js';
 import { reconcile } from './reconcile.js';
 import { settlement, orderAmounts } from '../src/data/settlement.js';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   today,
   zones,
@@ -110,20 +110,6 @@ export function detectImageExt(data) {
     return 'webp';
   }
   return null;
-}
-
-export function isValidAdminKey(authHeader, expectedKey) {
-  if (
-    !expectedKey ||
-    typeof authHeader !== 'string' ||
-    !authHeader.startsWith('Bearer ')
-  ) {
-    return false;
-  }
-  const provided = Buffer.from(authHeader.slice(7));
-  const expected = Buffer.from(expectedKey);
-  if (provided.length !== expected.length) return false;
-  return timingSafeEqual(provided, expected);
 }
 
 export function escapeHtml(s) {

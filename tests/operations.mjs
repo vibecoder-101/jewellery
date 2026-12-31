@@ -1,3 +1,4 @@
+import { loginUI } from './admin-session.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID, createHmac } from 'node:crypto';
 import { addDays, today, quote } from '../src/data/catalog.js';
@@ -98,8 +99,7 @@ export async function checkOperations(api, base, key, browser) {
   page.setDefaultTimeout(8000);
   try {
     await page.goto(base + '/admin');
-    await page.fill('input[type=password]', key);
-    await page.click('button:has-text("Sign in")');
+    await loginUI(page, key);
     await page.click('.ops-stats button:has-text("Pending orders")');
     await page.fill('[aria-label="Search orders"]', receipt.id);
     await page.click('.ops-delivery summary');

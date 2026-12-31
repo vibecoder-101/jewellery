@@ -1,8 +1,9 @@
+import { loginUI } from './admin-session.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, createHmac, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
-export async function checkCustomers(base, key, browser) {
+export async function checkCustomers(base, key, browser, cookie) {
   const secret = randomBytes(32).toString('hex');
   process.env.CLOSET_WEBHOOK_TEST = secret;
   process.env.CLOSET_WEBHOOK_LIVE = randomBytes(32).toString('hex');
@@ -10,7 +11,7 @@ export async function checkCustomers(base, key, browser) {
     const response = await fetch(base + '/api/' + path, {
       method: data ? 'POST' : 'GET',
       headers: {
-        authorization: 'Bearer ' + key,
+        ...(path.startsWith('admin') ? { cookie } : {}),
         'content-type': 'application/json',
       },
       body: JSON.stringify(data),
@@ -59,8 +60,7 @@ export async function checkCustomers(base, key, browser) {
       });
   }
   await page.goto(base + '/admin');
-  await page.fill('input[type=password]', key);
-  await page.click('button:has-text("Sign in")');
+  await loginUI(page, key);
   await page.click('button:has-text("Add product")');
   const editor = page.locator('dialog');
   await editor

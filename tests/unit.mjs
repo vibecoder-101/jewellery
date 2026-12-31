@@ -1,3 +1,4 @@
+import { handleAdmin } from '../server/admin-session.js';
 import {
   catalogueUpdate,
   catalogueMigration,
@@ -538,4 +539,52 @@ test('Model photographs update only untouched studio galleries and follow the ch
     );
     assert.equal(gallery.length, new Set(gallery).size);
   }
+});
+
+test('Admin sessions expire, are bound to credentials and limit repeated failed logins', async () => {
+  const records = new Map();
+  const store = {
+    readPrivate: (id) => records.get(id),
+    changePrivate: (id, cb) => records.set(id, cb(records.get(id))),
+    snapshot: () => ({ products: [] }),
+  };
+  const email = process.env.CLOSET_ADMIN_EMAIL || 'admin@aabharanacloset.com';
+  const password = randomUUID();
+  let cookie;
+  const response = {
+    setHeader: (key, value) => {
+      if (key === 'Set-Cookie') cookie = value;
+    },
+  };
+  const login = (secret) =>
+    handleAdmin(
+      {
+        method: 'POST',
+        body: { email, password: secret },
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-proto': 'https',
+        },
+      },
+      response,
+      '/api/admin/login',
+      store,
+      password,
+    );
+  await login(password);
+  assert.match(cookie, /; Secure/);
+  const request = { method: 'GET', headers: { cookie: cookie.split(';')[0] } };
+  const check = (secret) =>
+    handleAdmin(request, response, '/api/admin', store, secret);
+  assert.equal(await check(password), null);
+  await assert.rejects(check(randomUUID()), { status: 401 });
+  const sessions = records.get('admin:sessions');
+  assert(
+    !JSON.stringify(sessions).includes(request.headers.cookie.split('=')[1]),
+  );
+  sessions[0].expires = Date.now() - 1;
+  await assert.rejects(check(password), { status: 401 });
+  for (let i = 0; i < 8; i++)
+    await assert.rejects(login('wrong'), { status: 401 });
+  await assert.rejects(login('wrong'), { status: 429 });
 });

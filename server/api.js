@@ -1,3 +1,4 @@
+import { handleAdmin, sendSnapshot } from './admin-session.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
@@ -5,12 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { ensure, openStore } from './store.js';
 import { account, checkoutOwner } from './accounts.js';
 import { verifyNotification } from './webhook.js';
-import {
-  detectImageExt,
-  imageTypes,
-  isValidAdminKey,
-  escapeHtml,
-} from './logic.js';
+import { detectImageExt, imageTypes, escapeHtml } from './logic.js';
 import { productPath, available, productDetails } from '../src/data/catalog.js';
 export function installShop(server, preview = false) {
   const folder =
@@ -48,15 +44,13 @@ export function installShop(server, preview = false) {
         return send(readFileSync(file), imageTypes[path.split('.').pop()]);
       }
       if (path.startsWith('/api/')) {
-        const admin = path.startsWith('/api/admin');
-        if (admin)
-          ensure(
-            isValidAdminKey(req.headers.authorization, key),
-            'Invalid admin key.',
-            401,
-          );
+        const admin = path === '/api/admin' || path.startsWith('/api/admin/');
+        if (admin) {
+          const result = await handleAdmin(req, res, path, store, key, read);
+          if (result) return send(result);
+        }
         if (req.method === 'GET' && ['/api/shop', '/api/admin'].includes(path))
-          return send(store.snapshot(admin));
+          return sendSnapshot(req, res, store.snapshot(admin), admin);
         if (path === '/api/account' && req.method === 'GET')
           return send(await account(req, res, 'me', null, store));
         ensure(req.method === 'POST', 'Method not allowed.', 405);

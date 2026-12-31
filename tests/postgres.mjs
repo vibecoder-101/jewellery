@@ -1,3 +1,4 @@
+import { adminEmail, checkAdminSession, loginUI } from './admin-session.mjs';
 import { checkOperations } from './operations.mjs';
 import { checkCustomers } from './customer.mjs';
 // A disposable cluster on loopback only. Never use the configured deployment database.
@@ -61,6 +62,7 @@ try {
   process.env.DATABASE_URL_POOLED =
     'postgres://closet:' + password + '@127.0.0.1:' + port + '/postgres';
   process.env.CLOSET_ADMIN_KEY = key;
+  process.env.CLOSET_ADMIN_EMAIL = adminEmail;
   delete process.env.BLOB_READ_WRITE_TOKEN;
   const { default: handler } = await import('../api/index.js');
   server = await preview({
@@ -78,12 +80,13 @@ try {
     ],
   });
   const base = 'http://127.0.0.1:4194';
+  const cookie = await checkAdminSession(base, key);
   const api = (path, body, auth = false) =>
     fetch(base + '/api/' + path, {
       method: body ? 'POST' : 'GET',
       headers: {
         'content-type': 'application/json',
-        ...(auth ? { authorization: 'Bearer ' + key } : {}),
+        ...(auth ? { cookie } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -114,8 +117,9 @@ try {
   );
   assert.equal(order.items[0].mode, 'buy');
   await p.goto(base + '/admin');
-  await p.fill('input[type=password]', key);
-  await p.click('button:has-text("Sign in")');
+  await loginUI(p, key);
+  await p.reload();
+  await p.waitForSelector('.adm-topbar');
   await p.click('[aria-label="Open menu"]');
   await p.click('button:has-text("Bookings & sales")');
   await p.fill('input[aria-label="Search orders"]', order.id);
@@ -136,7 +140,7 @@ try {
     ['received', 'refund'],
   );
   assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
-  await checkCustomers(base, key, b);
+  await checkCustomers(base, key, b, cookie);
   await checkOperations(api, base, key, b);
   console.log('Vercel handler with PostgreSQL and mobile admin passed');
 } finally {
