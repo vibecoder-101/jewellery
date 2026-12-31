@@ -30,7 +30,8 @@ import {
 export default function ProductPage({
   piece,
   initialMode,
-  initialSet,
+  set,
+  selectSet,
   onAddToBag,
   accountReady,
   saved,
@@ -43,7 +44,6 @@ export default function ProductPage({
   const [choice, choose] = useState(initialMode);
   const saleOnly = buyOnly(piece);
   const mode = saleOnly ? 'buy' : choice;
-  const [set, selectSet] = useState(initialSet);
   if (!piece) return null;
   const { eventDate: date, rentalTier: days } = dates;
   const price = (kind, full) =>

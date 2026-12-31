@@ -45,6 +45,8 @@ export default function App() {
     navigate,
     category: selectedCategory,
     piece,
+    completeSet,
+    selectSet,
     mode,
     openPiece,
     followLink,
@@ -156,13 +158,11 @@ export default function App() {
         <AccountPage key={customer.user?.id || 'guest'} customer={customer} />
       ) : cartPage ? null : piece ? (
         <ProductPage
-          key={piece.id + location.search}
+          key={piece.id}
           piece={piece}
           initialMode={mode}
-          initialSet={
-            new URLSearchParams(location.search).get('set') === '1' &&
-            piece.members.length > 0
-          }
+          set={completeSet}
+          selectSet={selectSet}
           eventDate={eventDate}
           setEventDate={setEventDate}
           rentalTier={rentalTier}

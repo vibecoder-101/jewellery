@@ -19,7 +19,7 @@ import {
   accountStore,
   pgNotify,
 } from '../server/pg-store.js';
-import { productPath, available } from '../src/data/catalog.js';
+import { productPath, available, productDetails } from '../src/data/catalog.js';
 
 // Disable Vercel auto-body parsing so raw binary photo uploads & exact JSON byte limits work reliably
 export const config = {
@@ -200,11 +200,17 @@ export default async function handler(req, res) {
     }
 
     if (path.startsWith('/product/')) {
-      const piece = products.find((p) => path === productPath(p));
-      if (!piece) {
+      const product = products.find((p) => path === productPath(p));
+      if (!product) {
         res.statusCode = 404;
         return send('Product unavailable', 'text/plain');
       }
+      const piece = productDetails(
+        products,
+        product,
+        new URL(req.url, base).searchParams.get('set') === '1',
+      );
+      const pageUrl = base + productPath(piece);
       const title = `${piece.name} | Indian jewellery in the USA | Aabharana Closet`;
       const schema = {
         '@context': 'https://schema.org',
@@ -217,7 +223,7 @@ export default async function handler(req, res) {
           '@type': 'Offer',
           priceCurrency: settings.currency,
           price: piece.sale,
-          url: base + path,
+          url: pageUrl,
           availability:
             'https://schema.org/' +
             (available(piece, 'buy', '', 1) ? 'InStock' : 'OutOfStock'),
@@ -237,7 +243,7 @@ export default async function handler(req, res) {
         .replace(
           '</head>',
           () =>
-            `<link rel="canonical" href="${escapeHtml(base + path)}">` +
+            `<link rel="canonical" href="${escapeHtml(pageUrl)}">` +
             (settings.demo
               ? '<meta name="robots" content="noindex">'
               : `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`) +

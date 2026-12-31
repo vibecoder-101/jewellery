@@ -88,6 +88,11 @@ try {
       body: body ? JSON.stringify(body) : undefined,
     });
   await checkPayments(api);
+  const shared = await (
+    await fetch(base + '/product/ac-replica-choker?set=1')
+  ).text();
+  assert.match(shared, /<title>Emerald Fan Bridal Set /);
+  assert(shared.includes('/product/ac-replica-choker?set=1"'));
   const channel = process.env.QA_BROWSER || 'chrome';
   const browser = { webkit, firefox }[channel];
   b = browser ? await browser.launch() : await chromium.launch({ channel });

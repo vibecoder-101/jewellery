@@ -231,6 +231,23 @@ export function setName(piece) {
     return piece.name.replace(/ (Short|Long) Haram$/, ' Combo');
   return piece.name.endsWith(' Set') ? piece.name : piece.name + ' Set';
 }
+// Shared by the initial HTML and the browser when switching between a piece and its set.
+export function productDetails(products, piece, completeSet) {
+  if (!completeSet) return piece;
+  const bundle = quote(products, piece.id, true, 'buy', '', 1);
+  if (!bundle) return piece;
+  return {
+    ...piece,
+    completeSet: true,
+    name: setName(piece),
+    story: 'Includes ' + bundle.names.join(' and ') + '.',
+    photos: galleryPhotos(piece, true),
+    sale: bundle.fee,
+    bookedRanges: products
+      .filter((p) => bundle.ids.includes(p.id))
+      .flatMap((p) => p.bookedRanges),
+  };
+}
 function setListing(products, p, date, days) {
   const rent = quote(products, p.id, true, 'rent', date, days);
   if (!rent) return null;

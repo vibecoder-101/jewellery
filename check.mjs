@@ -99,6 +99,10 @@ try {
   await catalogue.goto(base + '/catalogue?collection=bridal');
   await catalogue.click('.product:has-text("Emerald Fan Bridal Set")');
   await catalogue.waitForURL('**/product/ac-replica-choker?set=1');
+  assert.match(await catalogue.title(), /^Emerald Fan Bridal Set /);
+  const shared = await (await fetch(catalogue.url())).text();
+  assert.match(shared, /<title>Emerald Fan Bridal Set /);
+  assert(shared.includes('/product/ac-replica-choker?set=1"'));
   assert.equal(await catalogue.locator('.set-items img').count(), 3);
   assert.equal(
     await catalogue.textContent('.piece-heading .label'),
@@ -113,6 +117,8 @@ try {
   );
   await catalogue.keyboard.press('Escape');
   await catalogue.click('button:has-text("Individual piece")');
+  assert.equal(catalogue.url(), base + '/product/ac-replica-choker');
+  assert.match(await catalogue.title(), /^Emerald Fan Choker /);
   await catalogue.click('[aria-label="Show photo 2"]');
   assert.equal(await loadedPhoto(photo), '/images/look-232235182.webp');
   await catalogue.goto(base + '/catalogue?collection=combos');

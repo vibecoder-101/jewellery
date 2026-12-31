@@ -1,9 +1,10 @@
 import { useState, useLayoutEffect } from 'react';
-import { productPath } from './data/catalog';
+import { productPath, productDetails } from './data/catalog';
 
 function current() {
   return {
     path: location.pathname.replace(/^\/catalogue\/$/, '/catalogue'),
+    completeSet: new URLSearchParams(location.search).get('set') === '1',
     category: new URLSearchParams(location.search).get('collection') || 'all',
     anchor: location.hash.slice(1),
     ...history.state,
@@ -13,6 +14,14 @@ function current() {
 export default function useStoreNavigation(products) {
   const [page, update] = useState(current);
   const piece = products.find((p) => productPath(p) === page.path);
+  const completeSet = page.completeSet && !!piece?.members.length;
+  function selectSet(selected) {
+    const url = new URL(location.href);
+    if (selected) url.searchParams.set('set', '1');
+    else url.searchParams.delete('set');
+    history.replaceState(history.state, '', url);
+    update(current());
+  }
   function navigate(url, mode = 'rent') {
     history.replaceState({ ...history.state, scroll: window.scrollY }, '');
     history.pushState({ mode }, '', url);
@@ -82,33 +91,38 @@ export default function useStoreNavigation(products) {
     else target.scrollIntoView({ behavior: 'instant' });
     if (page.path.startsWith('/product/'))
       document.querySelector('.piece-page h1')?.focus({ preventScroll: true });
-  }, [page]);
+  }, [page.path, page.anchor, page.scroll, page.category]);
   useLayoutEffect(() => {
+    const details = piece && productDetails(products, piece, completeSet);
     document.title =
       page.path === '/account'
         ? 'My account | Aabharana Closet'
         : page.path === '/cart'
           ? 'My cart | Aabharana Closet'
           : piece
-            ? piece.name + ' | Indian jewellery in the USA | Aabharana Closet'
+            ? details.name + ' | Indian jewellery in the USA | Aabharana Closet'
             : page.path === '/catalogue'
               ? 'Jewellery Catalogue | Aabharana Closet'
               : 'Aabharana Closet | Indian Jewellery Rental & Sales in the USA';
     const canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical) canonical.href = location.origin + page.path;
+    if (canonical)
+      canonical.href =
+        location.origin + (details ? productPath(details) : page.path);
     const schema = document.querySelector('script[type="application/ld+json"]');
-    if (schema && JSON.parse(schema.textContent).sku !== piece?.sku)
+    if (schema && JSON.parse(schema.textContent).name !== details?.name)
       schema.remove();
     document.querySelector('meta[name="description"]').content = piece
-      ? piece.story.slice(0, 160)
+      ? details.story.slice(0, 160)
       : 'Rent or buy Indian bridal jewellery in the USA. Browse necklaces, jhumkas and complete wedding sets with one-day rentals.';
-  }, [piece, page.path]);
+  }, [piece, page.path, products, completeSet]);
   return {
     path: page.path,
     navigate,
     catalogue: page.path === '/catalogue',
     category: page.category,
     piece,
+    completeSet,
+    selectSet,
     mode: page.mode || 'rent',
     openPiece,
     followLink,

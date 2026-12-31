@@ -11,7 +11,7 @@ import {
   isValidAdminKey,
   escapeHtml,
 } from './logic.js';
-import { productPath, available } from '../src/data/catalog.js';
+import { productPath, available, productDetails } from '../src/data/catalog.js';
 export function installShop(server, preview = false) {
   const folder =
     process.env.CLOSET_DATA || join(homedir(), '.aabharana-closet');
@@ -113,11 +113,17 @@ export function installShop(server, preview = false) {
             '</urlset>',
           'application/xml',
         );
-      const piece = products.find((p) => path === productPath(p));
-      if (!piece) {
+      const product = products.find((p) => path === productPath(p));
+      if (!product) {
         res.statusCode = 404;
         return send('Product unavailable', 'text/plain');
       }
+      const piece = productDetails(
+        products,
+        product,
+        new URL(req.url, base).searchParams.get('set') === '1',
+      );
+      const pageUrl = base + productPath(piece);
       const title =
         piece.name + ' | Indian jewellery in the USA | Aabharana Closet';
       let html = readFileSync(
@@ -135,7 +141,7 @@ export function installShop(server, preview = false) {
           '@type': 'Offer',
           priceCurrency: settings.currency,
           price: piece.sale,
-          url: base + path,
+          url: pageUrl,
           availability:
             'https://schema.org/' +
             (available(piece, 'buy', '', 1) ? 'InStock' : 'OutOfStock'),
@@ -157,7 +163,7 @@ export function installShop(server, preview = false) {
           '</head>',
           () =>
             '<link rel="canonical" href="' +
-            escapeHtml(base + path) +
+            escapeHtml(pageUrl) +
             '">' +
             (settings.demo
               ? '<meta name="robots" content="noindex">'
